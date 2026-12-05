@@ -119,7 +119,8 @@ export type Invoice = z.infer<typeof InvoiceSchema>;
 export const InvoiceLineItemParamsSchema = z.strictObject({
   type: InvoiceLineItemTypeSchema,
   description: z.string(),
-  quantity: z.number().nullable().optional(),
+  /** Defaults to 1. */
+  quantity: z.number().optional(),
   unit_amount: z.number().int().nullable().optional(),
   amount: z.number().int(),
   currency: CurrencySchema,

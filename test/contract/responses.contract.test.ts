@@ -1,6 +1,7 @@
 /** Backend-shaped replies must satisfy both the backend DTO schemas and the SDK schemas (and vice versa). */
 import { describe, expect, test } from "bun:test";
 import {
+  ChargeAttemptReason,
   ChargeSchema,
   ChargeStatus,
   ConfirmedPaymentSchema,
@@ -12,6 +13,7 @@ import {
   PaymentTimelineSchema,
   RefundReason,
   RefundSchema,
+  RoutingOrigin,
 } from "../../src";
 import { attempt, charge, confirmData, payment, refund, timelineEntry } from "../fixtures";
 import { fail, mockFetch, ok, page } from "../helpers";
@@ -38,9 +40,41 @@ describe("enum parity with the backend", () => {
     ["PaymentStatus", PaymentStatus, BACKEND_ENUMS.paymentStatus],
     ["ChargeStatus", ChargeStatus, BACKEND_ENUMS.chargeStatus],
     ["RefundReason", RefundReason, BACKEND_ENUMS.refundReason],
+    ["ChargeAttemptReason", ChargeAttemptReason, BACKEND_ENUMS.chargeAttemptReason],
+    ["RoutingOrigin", RoutingOrigin, BACKEND_ENUMS.routingOrigin],
   ] as const)("%s has exactly the backend values", (_name, sdk, backend) => {
     expect(Object.values(sdk).sort()).toEqual([...backend].sort());
     expect(Object.keys(sdk).sort()).toEqual(Object.values(sdk).sort());
+  });
+});
+
+describe("expanded payment relations", () => {
+  test("charges, routing plans, customer and events parse on both sides", () => {
+    const routingPlan = {
+      object: "routing_plan",
+      id: "rp_1",
+      account_id: "acc_1",
+      payment_id: "pay_1",
+      request_id: null,
+      trace_id: null,
+      current_index: 0,
+      routing_origin: "AUTOPILOT",
+      kind: "confirm",
+      parent_routing_plan_id: null,
+      candidates: [{ payment_provider_config_id: "ppc_1" }],
+      metadata: {},
+      created_at: "2026-01-01T00:00:00.000Z",
+      updated_at: "2026-01-01T00:00:00.000Z",
+    };
+    const sample = payment({
+      routing_origin: "AUTOPILOT",
+      charges: [charge({ attempt: attempt(), attempt_details: { authorizations: [], captures: [], three_ds_challenges: [] } })],
+      routing_plans: [routingPlan],
+      customer: { id: "cus_1" },
+      events: [{ id: "evt_1" }],
+    });
+    expect(PaymentDtoSchema.safeParse(sample).success).toBe(true);
+    expect(PaymentSchema.safeParse(sample).success).toBe(true);
   });
 });
 

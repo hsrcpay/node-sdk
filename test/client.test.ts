@@ -51,11 +51,53 @@ describe("HsrcpayClient construction", () => {
 
   test("exposes every account resource", () => {
     const c = new HsrcpayClient({ apiKey: "sk_live_abc" });
-    for (const name of ["payments", "charges", "refunds", "customers", "products", "prices", "checkoutSessions"] as const) {
-      expect(c[name]).toBeDefined();
-    }
+    const names = [
+      "payments",
+      "charges",
+      "refunds",
+      "disputes",
+      "transactions",
+      "routingPlans",
+      "paymentMethods",
+      "paymentProviders",
+      "paymentProviderConfigs",
+      "customers",
+      "products",
+      "prices",
+      "checkoutSessions",
+      "paymentLinks",
+      "subscriptions",
+      "invoices",
+      "billingSettings",
+      "features",
+      "entitlements",
+      "meters",
+      "meterEvents",
+      "account",
+      "webhooks",
+      "reports",
+    ] as const;
+    for (const name of names) expect(c[name]).toBeDefined();
     expect(c.customers.addresses).toBeDefined();
+    expect(c.customers.credits).toBeDefined();
+    expect(c.customers.entitlements.grants).toBeDefined();
+    expect(c.customers.entitlements.creditLedger).toBeDefined();
     expect(c.products.prices).toBeDefined();
+    expect(c.products.features).toBeDefined();
+    expect(c.subscriptions.changes).toBeDefined();
+    expect(c.invoices.lines).toBeDefined();
+    expect(c.paymentProviders.methods).toBeDefined();
+    expect(c.paymentProviderConfigs.fees).toBeDefined();
+    expect(c.paymentProviderConfigs.rules).toBeDefined();
+    expect(c.account.settings).toBeDefined();
+    expect(c.account.activity).toBeDefined();
+    expect(c.webhooks.deliveries).toBeDefined();
+  });
+
+  test("routes a nested resource through the client", async () => {
+    const { fetch, calls } = mockFetch(ok([]));
+    await new HsrcpayClient({ apiKey: "sk_test_k", fetch }).customers.credits.balance("cus_1");
+    expect(calls[0]?.url).toBe(`${DEFAULT_BASE_URL}/v1/customers/cus_1/credits/balance`);
   });
 });
 

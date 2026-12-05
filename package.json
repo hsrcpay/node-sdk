@@ -1,7 +1,7 @@
 {
   "name": "@hsrcpay/sdk",
   "version": "1.0.0-rc.1",
-  "description": "Official Node.js SDK for HSRCPay: create, confirm, capture, cancel and refund payments with typed responses and built-in retries",
+  "description": "Official Node.js and TypeScript SDK for HSRCPay: payments, customers, catalog, checkout, subscriptions, invoices, entitlements, webhooks and account settings with typed responses and built-in retries",
   "keywords": [
     "hsrcpay",
     "payments",

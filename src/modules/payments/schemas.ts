@@ -6,7 +6,7 @@ import {
   MetadataSchema,
   PageParamsSchema,
 } from "../../core/schemas";
-import { ChargeAttemptSchema, ChargeSchema } from "../charges/schemas";
+import { ChargeAttemptSchema, ChargeSchema, RoutingOriginSchema, RoutingPlanCoreSchema } from "../charges/schemas";
 import { RefundReasonSchema } from "../refunds/schemas";
 
 export const PaymentStatus = {
@@ -39,8 +39,18 @@ export const PaymentSchema = z.looseObject({
   updated_at: InstantSchema,
   checkout_session_id: z.string().nullable(),
   installments: z.number().nullable(),
+  /** Origin of the last confirm's routing plan, when set. */
+  routing_origin: RoutingOriginSchema.nullable().optional(),
+  /** Present with `include_charges: true`. */
   charges: z.array(ChargeSchema).optional(),
+  /** Outcome of the active charge; present when charges are expanded. */
   latest_attempt: ChargeAttemptSchema.nullable().optional(),
+  /** Linked customer record; present with `include_customer: true`. */
+  customer: z.record(z.string(), z.unknown()).optional(),
+  /** Present with `include_routing_plans: true`. */
+  routing_plans: z.array(RoutingPlanCoreSchema).optional(),
+  /** Timeline events; present with `include_events: true`. */
+  events: z.array(z.record(z.string(), z.unknown())).optional(),
 });
 export type Payment = z.infer<typeof PaymentSchema>;
 
@@ -86,6 +96,8 @@ const includeFlags = {
   include_routing_plans: z.boolean().optional(),
   include_events: z.boolean().optional(),
   include_customer: z.boolean().optional(),
+  /** Reserved by the API; provider snapshots are on the embedded charges with `include_charges: true`. */
+  include_payment_provider_details: z.boolean().optional(),
 };
 
 export const CreatePaymentParamsSchema = z

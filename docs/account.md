@@ -1,0 +1,74 @@
+# Account, settings, activity and billing settings
+
+Needs a **secret key**. See [where `account_id` is needed](account-id.md). The account id is a path parameter here.
+
+## Account
+
+| Method | Request |
+|---|---|
+| `account.retrieve(id)` | `GET /v1/accounts/:id` |
+| `account.update(id, params)` | `PUT /v1/accounts/:id` |
+
+- `update` takes `name`, `country` (`US` or `TR`), `currency`, `timezone` (an IANA name from the list in `AccountTimezone`)
+  and `metadata`. Omitted fields keep their value. Metadata keys you send overwrite the stored ones.
+
+## Settings
+
+| Method | Request |
+|---|---|
+| `account.settings.retrieve(id)` | `GET /v1/accounts/:id/settings` |
+| `account.settings.update(id, params)` | `PATCH /v1/accounts/:id/settings` |
+| `account.settings.audit(id, params?)` | `GET /v1/accounts/:id/settings/audit` |
+
+```ts
+const settings = await hsrcpay.account.settings.update("acc_1", {
+  changes: { "currencies.default": "USD" },
+  expected: { "currencies.default": null },
+});
+```
+
+- `changes` maps a setting key to its new value. `null` resets the key to its default. The request is all-or-nothing.
+- `expected` holds the `updated_at` you last read for each key (`null` when not overridden). A mismatch answers 409
+  `setting_conflict`.
+- **Sensitive settings are read-only for a secret key.** A secret key never holds the permission to change them, so the SDK
+  rejects any `changes` entry for these keys before sending. The API refuses them the same way:
+  - `routing.decline_class_overrides`
+  - `routing.three_ds_verified_non_secure_fallback`
+  - `payments.auto_reverse_duplicate_success`
+  - `card_data.cache_ttl`
+
+  Change them in the dashboard. `settings.retrieve` shows each setting's `sensitive` flag.
+- `audit` returns the newest entries first as a plain list. Use `limit` (1 to 100) and `starting_after` (the `id` of the last entry).
+
+## Activity
+
+| Method | Request |
+|---|---|
+| `account.activity.list(id, params?)` | `GET /v1/accounts/:id/activity` |
+| `account.activity.retrieve(id, eventId)` | `GET /v1/accounts/:id/activity/:event_id` |
+
+```ts
+let cursor: string | null | undefined;
+do {
+  const page = await hsrcpay.account.activity.list("acc_1", { starting_after: cursor ?? undefined, limit: 100 });
+  for (const event of page.entries) console.log(event.occurred_at, event.action);
+  cursor = page.next_cursor;
+} while (cursor);
+```
+
+- The feed is newest first and cursor-paginated: continue with `next_cursor` as `starting_after`. `null` means the end.
+- Filters: `action`, `resource_type`, `resource_id`, `from` and `to` (ISO 8601 with an offset), `actor_type` (any of several) and
+  `actor_id`. `limit` is 1 to 100, default 50.
+- Operator actions taken by the platform are not listed.
+
+## Billing settings
+
+| Method | Request |
+|---|---|
+| `billingSettings.retrieve(params?)` | `GET /v1/billing/settings` (`account_id` in the query) |
+| `billingSettings.update(params)` | `PATCH /v1/billing/settings` (`account_id` in the query) |
+
+- Collection, dunning, trial, renewal, proration, invoice numbering and customer email settings. Each section and field is
+  optional in `update`; omitted values keep their current setting.
+- `invoice.number_prefix` is 1 to 12 characters: an uppercase letter or digit, then uppercase letters, digits or `-`.
+- `dunning.retry_schedule_days` holds at most 8 days, each from 1 to 60.

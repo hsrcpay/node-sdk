@@ -71,6 +71,17 @@ export const ProrationBehavior = {
 export const ProrationBehaviorSchema = z.enum(ProrationBehavior);
 export type ProrationBehavior = z.infer<typeof ProrationBehaviorSchema>;
 
+/**
+ * What an immediate change that owes a proration does before its invoice is paid: wait for the payment
+ * (`pending_if_incomplete`, the default) or apply at once (`allow_incomplete`).
+ */
+export const SubscriptionChangePaymentBehavior = {
+  PENDING_IF_INCOMPLETE: "pending_if_incomplete",
+  ALLOW_INCOMPLETE: "allow_incomplete",
+} as const;
+export const SubscriptionChangePaymentBehaviorSchema = z.enum(SubscriptionChangePaymentBehavior);
+export type SubscriptionChangePaymentBehavior = z.infer<typeof SubscriptionChangePaymentBehaviorSchema>;
+
 /* ---------- responses ---------- */
 
 export const SubscriptionItemSchema = z.looseObject({
@@ -149,6 +160,7 @@ export const SubscriptionChangeSchema = z.looseObject({
   proration_behavior: ProrationBehaviorSchema,
   /** Minor units. */
   proration_amount: z.number().int(),
+  payment_behavior: SubscriptionChangePaymentBehaviorSchema,
   currency: CurrencySchema,
   invoice_id: z.string().nullable(),
   status: SubscriptionChangeStatusSchema,
@@ -248,6 +260,8 @@ export const SubscriptionChangeParamsSchema = z.strictObject({
   timing: SubscriptionChangeTimingSchema.optional(),
   /** Defaults to the account's billing settings. Ignored for period-end changes and during a trial. */
   proration_behavior: ProrationBehaviorSchema.optional(),
+  /** Defaults to `pending_if_incomplete`: an immediate change that owes money waits for its invoice to be paid. */
+  payment_behavior: SubscriptionChangePaymentBehaviorSchema.optional(),
 });
 export type SubscriptionChangeParams = z.input<typeof SubscriptionChangeParamsSchema>;
 

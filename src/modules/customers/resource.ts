@@ -1,6 +1,8 @@
 import { Resource } from "../../core/resource";
 import type { HttpClient } from "../../core/http";
 import type { MutationOptions, Page, RequestOptions } from "../../core/schemas";
+import { CustomerCreditsResource } from "../customer-credits/resource";
+import { CustomerEntitlementsResource } from "../entitlements/resource";
 import {
   CreateCustomerAddressParamsSchema,
   CreateCustomerParamsSchema,
@@ -51,10 +53,16 @@ export class CustomerAddressesResource extends Resource {
 
 export class CustomersResource extends Resource {
   readonly addresses: CustomerAddressesResource;
+  /** Currency credit balances: issue, apply and adjust. */
+  readonly credits: CustomerCreditsResource;
+  /** Resolved entitlements, grants and the per-feature credit ledger. */
+  readonly entitlements: CustomerEntitlementsResource;
 
   constructor(http: HttpClient) {
     super(http);
     this.addresses = new CustomerAddressesResource(http);
+    this.credits = new CustomerCreditsResource(http);
+    this.entitlements = new CustomerEntitlementsResource(http);
   }
 
   /** `account_id` is sent as a query parameter; omit it with an API key. */

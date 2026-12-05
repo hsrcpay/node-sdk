@@ -33,6 +33,8 @@ export const BACKEND_ENUMS = {
     "DECLINED",
   ],
   refundReason: ["DEFAULT", "CUSTOMER_REQUEST", "RESTOCK", "FRAUD", "OTHER"],
+  chargeAttemptReason: ["INITIAL", "ROUTING_NEXT_CANDIDATE", "THREE_DS_VERIFIED_NON_SECURE_FALLBACK", "CLIENT_RETRY"],
+  routingOrigin: ["MERCHANT_DIRECT", "AUTOPILOT", "ROUTING_COPILOT"],
 } as const;
 
 const currency = z.enum(BACKEND_ENUMS.currency);
@@ -137,7 +139,7 @@ export const RefundListQuerySchema = z.object({
 export const ChargeAttemptDtoSchema = z.object({
   charge_id: z.string(),
   attempt_no: z.number().nullable(),
-  attempt_reason: z.string(),
+  attempt_reason: z.enum(BACKEND_ENUMS.chargeAttemptReason),
   secure_mode: z.boolean(),
   three_ds_status: z.string().nullable(),
   decline_class: z.string().nullable(),
@@ -162,6 +164,50 @@ export const ChargeDtoSchema = z.looseObject({
   refunded_amount: z.number(),
   currency,
   installments: z.number(),
+  security: z.record(z.string(), z.unknown()).nullable(),
+  transaction: z.record(z.string(), z.unknown()).nullable(),
+  exchanges: z.array(z.unknown()),
+  details: z.record(z.string(), z.unknown()),
+  performance: z.looseObject({ duration: z.number().nullable() }).nullable(),
+  metadata: z.record(z.string(), z.unknown()),
+  routing_plan_id: z.string().nullable(),
+  routing_origin: z.enum(BACKEND_ENUMS.routingOrigin).nullable(),
+  attempt_no: z.number().nullable(),
+  previous_charge_id: z.string().nullable().optional(),
+  attempt_reason: z.enum(BACKEND_ENUMS.chargeAttemptReason).optional(),
+  secure_mode: z.boolean().optional(),
+  decline_class: z.string().nullable().optional(),
+  payment_provider_id: z.string().nullable(),
+  payment_provider_method_id: z.string().nullable(),
+  payment_provider_config_snapshot: z.record(z.string(), z.unknown()).nullable(),
+  payment_provider_config_id: z.string().nullable().optional(),
+  created_at: instant,
+  updated_at: instant,
+  completed_at: instant.nullable().optional(),
+  superseded_at: instant.nullable().optional(),
+  attempt: ChargeAttemptDtoSchema.optional(),
+  attempt_details: z
+    .object({
+      authorizations: z.array(z.record(z.string(), z.unknown())),
+      captures: z.array(z.record(z.string(), z.unknown())),
+      three_ds_challenges: z.array(z.record(z.string(), z.unknown())),
+    })
+    .optional(),
+});
+
+export const RoutingPlanCoreDtoSchema = z.looseObject({
+  object: z.literal("routing_plan"),
+  id: z.string(),
+  account_id: z.string(),
+  payment_id: z.string(),
+  request_id: z.string().nullable(),
+  trace_id: z.string().nullable(),
+  current_index: z.number(),
+  routing_origin: z.enum(BACKEND_ENUMS.routingOrigin),
+  kind: z.string().optional(),
+  parent_routing_plan_id: z.string().nullable().optional(),
+  candidates: z.unknown(),
+  metadata: z.unknown(),
   created_at: instant,
   updated_at: instant,
 });
@@ -181,8 +227,12 @@ export const PaymentDtoSchema = z.looseObject({
   updated_at: instant,
   checkout_session_id: z.string().nullable(),
   installments: z.number().nullable(),
+  routing_origin: z.enum(BACKEND_ENUMS.routingOrigin).nullable().optional(),
   charges: z.array(ChargeDtoSchema).optional(),
   latest_attempt: ChargeAttemptDtoSchema.nullable().optional(),
+  customer: z.record(z.string(), z.unknown()).optional(),
+  routing_plans: z.array(RoutingPlanCoreDtoSchema).optional(),
+  events: z.array(z.record(z.string(), z.unknown())).optional(),
 });
 
 export const RefundDtoSchema = z.looseObject({

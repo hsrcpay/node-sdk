@@ -28,6 +28,7 @@ export const BILLING_ENUMS = {
   changeStatus: ["pending_payment", "applied", "payment_failed", "expired", "canceled", "superseded"],
   changeTiming: ["immediate", "period_end"],
   prorationBehavior: ["none", "create_prorations", "always_invoice"],
+  changePaymentBehavior: ["pending_if_incomplete", "allow_incomplete"],
   collectionBehavior: ["auto_charge", "email", "manual"],
   invoiceStatus: ["draft", "open", "paid", "void", "expired", "uncollectible"],
   invoiceReason: [
@@ -156,6 +157,7 @@ export const SubscriptionChangeBodySchema = z.object({
   quantity: z.number().int().min(1).max(1_000_000).optional(),
   timing: z.enum(BILLING_ENUMS.changeTiming).default("immediate"),
   proration_behavior: z.enum(BILLING_ENUMS.prorationBehavior).optional(),
+  payment_behavior: z.enum(BILLING_ENUMS.changePaymentBehavior).default("pending_if_incomplete"),
 });
 export const SubscriptionChangeCancelBodySchema = z
   .object({ canceled_reason: z.string().max(500).nullable().optional() })
@@ -230,6 +232,7 @@ export const SubscriptionChangeDtoSchema = z.object({
   expires_at: iso.nullable(),
   proration_behavior: z.enum(BILLING_ENUMS.prorationBehavior),
   proration_amount: minor,
+  payment_behavior: z.enum(BILLING_ENUMS.changePaymentBehavior).default("pending_if_incomplete"),
   currency,
   invoice_id: z.string().nullable().default(null),
   status: z.enum(BILLING_ENUMS.changeStatus),

@@ -4,7 +4,8 @@
 [![CI](https://github.com/hsrcpay/node-sdk/actions/workflows/ci.yaml/badge.svg)](https://github.com/hsrcpay/node-sdk/actions/workflows/ci.yaml)
 [![License](https://img.shields.io/badge/license-HSRCPAY%20API%20Client-blue)](./LICENSE)
 
-The official Node.js SDK for [HSRCPay](https://hsrcpay.com): create, confirm, capture, cancel and refund payments
+The official Node.js and TypeScript SDK for [HSRCPay](https://hsrcpay.com): payments, customers, products and prices,
+hosted checkout, payment links, subscriptions, invoices, entitlements and usage metering, webhooks and account settings,
 with fully typed requests and responses.
 
 ## Install
@@ -43,12 +44,28 @@ Amounts are integers in minor units (`2500` is 25.00). Keys starting with `sk_te
 |---|---|
 | `payments` | `create`, `retrieve`, `list`, `confirm`, `capture`, `cancel`, `refund`, `timeline` |
 | `charges`, `refunds` | `retrieve`, `list` |
-| `customers` (+ `addresses`) | `create`, `retrieve`, `list`, `update`, `delete` |
-| `products` (+ `prices`) and `prices` | `create`, `retrieve`, `list`, `update`, `updateStatus`, `delete`, `usage` |
-| `checkoutSessions` | `create`, `retrieve`, `list`, `update`, `expire`, `search` |
-| `subscriptions` (+ `changes`) | `create`, `retrieve`, `list`, `update`, `cancel`, `resume`; `changes.list`, `preview`, `schedule`, `cancel` |
-| `invoices` (+ `lines`) | `create`, `retrieve`, `list`, `update`, `delete`, `finalize`, `markPaid`, `void`; `lines.add`, `update`, `remove` |
+| `transactions` | `retrieve` |
+| `routingPlans` | `list`, `retrieve` |
 | `disputes` | `list`, `retrieve`, `update`, `accept`, `createTest`, `closeTest` |
+| `paymentMethods` | `list`, `retrieve`, `delete`, `attach`, `detach` |
+| `paymentProviders` (+ `methods`) | `list`, `retrieve` |
+| `paymentProviderConfigs` (+ `fees`, `rules`) | `list`, `create`, `retrieve`, `update`, `delete`; `fees` and `rules`: `list`, `create`, `update`, `delete` |
+| `customers` (+ `addresses`, `credits`, `entitlements`) | `create`, `retrieve`, `list`, `update`, `delete`; `credits.balance`, `transactions`, `issue`, `apply`, `adjust`; `entitlements.active`, `grants.*`, `creditLedger.*` |
+| `products` (+ `prices`, `features`) and `prices` | `create`, `retrieve`, `list`, `update`, `updateStatus`, `delete`, `usage`; `features.list`, `set`, `remove` |
+| `checkoutSessions` | `create`, `retrieve`, `list`, `update`, `expire`, `search` |
+| `paymentLinks` | `create`, `retrieve`, `list`, `update`, `archive`, `open`, `stats` |
+| `subscriptions` (+ `changes`) | `create`, `retrieve`, `list`, `update`, `cancel`, `resume`; `changes.list`, `preview`, `schedule`, `cancel` |
+| `invoices` (+ `lines`) | `create`, `retrieve`, `list`, `update`, `delete`, `finalize`, `markPaid`, `markUncollectible`, `void`; `lines.add`, `update`, `remove` |
+| `billingSettings` | `retrieve`, `update` |
+| `features` | `create`, `list`, `retrieve`, `update`, `archive` |
+| `entitlements` | `check` |
+| `meters`, `meterEvents` | `create`, `list`, `retrieve`, `update`, `deactivate`, `reactivate`, `eventSummaries`; `meterEvents.ingest` |
+| `account` (+ `settings`, `activity`) | `retrieve`, `update`; `settings.retrieve`, `update`, `audit`; `activity.list`, `retrieve` |
+| `webhooks` (+ `deliveries`) | `list`, `create`, `retrieve`, `update`, `delete`, `secret`; `deliveries.list`, `retrieve` |
+| `reports` | `paymentsSummary`, `export` |
+
+Incoming webhooks: `verifyWebhookSignature` and `constructWebhookEvent` check the `X-Hsrcpay-Signature` header, see
+[Webhooks](docs/webhooks.md).
 
 `HsrcpayPublicClient` (publishable key, browsers): hosted checkout only, see
 [Publishable keys and browsers](docs/public-client.md).
@@ -57,7 +74,10 @@ Amounts are integers in minor units (`2500` is 25.00). Keys starting with `sk_te
 
 - [Getting started](docs/getting-started.md)
 - [Configuration](docs/configuration.md)
-- [Payments](docs/payments.md), [Customers](docs/customers.md), [Products and prices](docs/catalog.md), [Hosted checkout](docs/checkout.md), [Subscriptions](docs/subscriptions.md), [Invoices](docs/invoices.md), [Disputes](docs/disputes.md)
+- Payments: [Payments](docs/payments.md), [Transactions](docs/transactions.md), [Routing plans](docs/routing-plans.md), [Disputes](docs/disputes.md), [Payment methods](docs/payment-methods.md), [Payment providers](docs/payment-providers.md), [Payment provider configs](docs/payment-provider-configs.md)
+- Commerce: [Customers](docs/customers.md), [Customer credits](docs/customer-credits.md), [Products and prices](docs/catalog.md), [Hosted checkout](docs/checkout.md), [Payment links](docs/payment-links.md)
+- Billing: [Subscriptions](docs/subscriptions.md), [Invoices](docs/invoices.md), [Entitlements](docs/entitlements.md), [Meters](docs/meters.md)
+- Account: [Account, settings and billing settings](docs/account.md), [Webhooks](docs/webhooks.md), [Reports](docs/reports.md)
 - [Publishable keys and browsers](docs/public-client.md)
 - [Where `account_id` is needed](docs/account-id.md)
 - [Errors](docs/errors.md)

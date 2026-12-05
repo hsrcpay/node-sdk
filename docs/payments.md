@@ -44,9 +44,18 @@ await hsrcpay.payments.refund("pay_...", { reason: "CUSTOMER_REQUEST" });
 
 Reasons: `DEFAULT`, `CUSTOMER_REQUEST`, `RESTOCK`, `FRAUD`, `OTHER` (use `reason_other` with `OTHER`).
 
+### Include flags
+
+`include_charges` embeds `charges` (and `latest_attempt`), `include_routing_plans` embeds `routing_plans`,
+`include_customer` embeds `customer` and `include_events` embeds the timeline `events`. A flag set to `false` is not
+sent: the API treats any value it receives as on, so leaving a flag out is the only way to turn it off.
+
 ## Charges
 
-`charges.retrieve(id, { include_attempt_details })` and `charges.list({ page, limit })`.
+`charges.retrieve(id, { include_attempt_details })` and `charges.list({ page, limit })`. A charge is one provider
+attempt: `attempt_no`, `attempt_reason`, `routing_origin`, `decline_class`, the provider ids and a
+`payment_provider_config_snapshot` of the config it ran with. `include_attempt_details` adds `attempt_details`
+(authorizations, captures and 3D Secure challenges).
 
 ## Refunds
 

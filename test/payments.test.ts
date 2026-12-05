@@ -33,6 +33,12 @@ describe("payments.retrieve and list", () => {
     expect(calls[0]?.url).toBe("http://api.test/v1/payments/pay%2F1?include_charges=true");
   });
 
+  test("a false flag is omitted: the API would read the string \"false\" as true", async () => {
+    const { client, calls } = setup(ok(samplePayment()));
+    await client.payments.retrieve("pay_1", { include_charges: false, include_customer: true, include_payment_provider_details: false });
+    expect(calls[0]?.url).toBe("http://api.test/v1/payments/pay_1?include_customer=true");
+  });
+
   test("rejects an empty id before any request", () => {
     const { client, calls } = setup(ok(samplePayment()));
     expect(() => client.payments.retrieve("")).toThrow("paymentId");

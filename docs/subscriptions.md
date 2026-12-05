@@ -45,4 +45,7 @@ await hsrcpay.subscriptions.changes.schedule(id, { change_type: "replace_item", 
 | `changes.cancel(id, changeId, { canceled_reason? })` | Only a scheduled change (`pending_payment`) can be canceled |
 
 A change takes `change_type` (`replace_item`, `add_item`, `remove_item`, `quantity_change`), `item_id`, `price_id`,
-`quantity` (1 to 1,000,000), `timing` and `proration_behavior` (`none`, `create_prorations`, `always_invoice`).
+`quantity` (1 to 1,000,000), `timing`, `proration_behavior` (`none`, `create_prorations`, `always_invoice`) and
+`payment_behavior`: an immediate change that owes money either waits for its invoice to be paid
+(`pending_if_incomplete`, the default; it ends `expired` or `payment_failed` when unpaid) or applies at once
+(`allow_incomplete`).

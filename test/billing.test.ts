@@ -16,6 +16,7 @@ import {
   InvoiceStatus,
   PaymentDeclineType,
   ProrationBehavior,
+  SubscriptionChangePaymentBehavior,
   SubscriptionChangeStatus,
   SubscriptionChangeTiming,
   SubscriptionChangeType,
@@ -97,6 +98,7 @@ describe("enum parity with the backend", () => {
     ["SubscriptionChangeStatus", SubscriptionChangeStatus, BILLING_ENUMS.changeStatus],
     ["SubscriptionChangeTiming", SubscriptionChangeTiming, BILLING_ENUMS.changeTiming],
     ["ProrationBehavior", ProrationBehavior, BILLING_ENUMS.prorationBehavior],
+    ["SubscriptionChangePaymentBehavior", SubscriptionChangePaymentBehavior, BILLING_ENUMS.changePaymentBehavior],
     ["InvoiceCollectionBehavior", InvoiceCollectionBehavior, BILLING_ENUMS.collectionBehavior],
     ["InvoiceStatus", InvoiceStatus, BILLING_ENUMS.invoiceStatus],
     ["InvoiceReason", InvoiceReason, BILLING_ENUMS.invoiceReason],
@@ -524,6 +526,15 @@ describe("subscriptions", () => {
       expect(SubscriptionChangeBodySchema.safeParse(calls[0]!.body).success).toBe(true);
     });
 
+    test.each(BILLING_ENUMS.changePaymentBehavior)("schedule and preview accept payment_behavior %s", async (payment_behavior) => {
+      const { client, calls } = setup(ok(subscriptionChange({ payment_behavior }), 201));
+      const change = await client.subscriptions.changes.schedule("sub_1", { change_type: "add_item", price_id: "price_2", payment_behavior });
+      await client.subscriptions.changes.preview("sub_1", { change_type: "add_item", price_id: "price_2", payment_behavior });
+      expect(change.payment_behavior).toBe(payment_behavior);
+      expect(SubscriptionChangeBodySchema.safeParse(calls[0]!.body).success).toBe(true);
+      expect(calls[1]!.body).toMatchObject({ payment_behavior });
+    });
+
     test("schedule validates the request", () => {
       const { client } = setup(ok(subscriptionChange()));
       invalid(() => client.subscriptions.changes.schedule("sub_1", {} as never), "subscriptions.changes.schedule params");
@@ -666,6 +677,7 @@ describe("invoices", () => {
   test.each([
     ["finalize", "finalize", "open"],
     ["markPaid", "mark-paid", "paid"],
+    ["markUncollectible", "mark-uncollectible", "uncollectible"],
     ["void", "void", "void"],
   ] as const)("%s posts to /%s", async (method, segment, status) => {
     const { client, calls } = setup(ok(invoice({ status })));

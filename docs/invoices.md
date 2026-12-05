@@ -22,6 +22,7 @@ const open = await hsrcpay.invoices.finalize(draft.id);
 | `delete(id)` | Hard-deletes a draft |
 | `finalize(id)` | `draft` to `open` |
 | `markPaid(id)` | `open` to `paid` |
+| `markUncollectible(id)` | `open` to `uncollectible` (can still be paid or voided later) |
 | `void(id)` | Voids a `draft` or `open` invoice |
 | `lines.add(id, line)` / `lines.update(id, lineId, fields)` / `lines.remove(id, lineId)` | Draft lines |
 

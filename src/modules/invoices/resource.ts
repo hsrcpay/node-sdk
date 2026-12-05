@@ -94,6 +94,12 @@ export class InvoicesResource extends Resource {
     return this.http.data({ method: "POST", path, body: {}, ...options }, InvoiceSchema);
   }
 
+  /** Writes off an open invoice as `uncollectible`. It can still be paid or voided afterwards. */
+  markUncollectible(invoiceId: string, options: MutationOptions = {}): Promise<Invoice> {
+    const path = `/v1/invoices/${this.id(invoiceId, "invoiceId")}/mark-uncollectible`;
+    return this.http.data({ method: "POST", path, body: {}, ...options }, InvoiceSchema);
+  }
+
   /** Voids a draft or open invoice. */
   void(invoiceId: string, options: MutationOptions = {}): Promise<Invoice> {
     const path = `/v1/invoices/${this.id(invoiceId, "invoiceId")}/void`;

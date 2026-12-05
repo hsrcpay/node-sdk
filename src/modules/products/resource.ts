@@ -2,6 +2,7 @@ import { Resource } from "../../core/resource";
 import type { HttpClient } from "../../core/http";
 import type { MutationOptions, Page, RequestOptions } from "../../core/schemas";
 import { ProductPricesResource } from "../prices/resource";
+import { ProductFeaturesResource } from "../product-features/resource";
 import {
   CreateProductParamsSchema,
   DeleteProductResultSchema,
@@ -21,10 +22,13 @@ import {
 
 export class ProductsResource extends Resource {
   readonly prices: ProductPricesResource;
+  /** Feature values attached to the product and per-price overrides. */
+  readonly features: ProductFeaturesResource;
 
   constructor(http: HttpClient) {
     super(http);
     this.prices = new ProductPricesResource(http);
+    this.features = new ProductFeaturesResource(http);
   }
 
   /** `account_id` is part of the request body; omit it with an API key. */

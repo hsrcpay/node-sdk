@@ -97,6 +97,7 @@ export const subscriptionChange = (overrides: Record<string, unknown> = {}) => (
   expires_at: null,
   proration_behavior: "create_prorations",
   proration_amount: 500,
+  payment_behavior: "pending_if_incomplete",
   currency: "TRY",
   invoice_id: null,
   status: "applied",

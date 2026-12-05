@@ -74,7 +74,10 @@ export class HttpClient {
   private buildUrl(path: string, query?: Query): string {
     const url = new URL(path, this.config.baseUrl);
     for (const [key, value] of Object.entries(query ?? {})) {
-      if (value !== undefined) url.searchParams.set(key, String(value));
+      // The API coerces query flags with JavaScript truthiness, so the string "false" would read as true.
+      // Every flag defaults to off, so an omitted flag is the only way to say false.
+      if (value === undefined || value === false) continue;
+      url.searchParams.set(key, String(value));
     }
     return url.toString();
   }
