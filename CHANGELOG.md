@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0-rc.1](https://github.com/hsrcpay/node-sdk/compare/v1.0.0-rc.1...v1.1.0-rc.1) (2026-12-05)
+
+
+### Features
+
+* sync with the current API and add the missing resources ([9a76e91](https://github.com/hsrcpay/node-sdk/commit/9a76e91247c2539cbc534377c3db64cbf28806c2))
+
 ## 1.0.0-rc.1 (2026-11-15)
 
 
