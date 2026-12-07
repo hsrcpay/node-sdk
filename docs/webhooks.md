@@ -18,12 +18,14 @@ const hook = await hsrcpay.webhooks.create({
   endpoint: "https://merchant.example/hooks/hsrcpay",
   enabled_events: ["payment.succeeded"],
 });
+const { secret } = await hsrcpay.webhooks.secret(hook.id);
 ```
 
-- `update` takes `endpoint`, `enabled_events` and `secret`. Setting `secret` rotates the signing secret; deliveries after the
-  change are signed with the new one. Send at least one field.
+- The server generates the signing secret. Every endpoint reply (`create`, `list`, `retrieve`, `update`) shows it
+  **masked** (`whsec_***abc123`), which cannot verify anything. `secret(id)` returns the raw secret: store it server side.
+- `update` takes `endpoint`, `enabled_events` and `secret`, all optional. Setting `secret` rotates the signing secret;
+  deliveries after the change are signed with the new one.
 - `delete` is a soft delete; pending deliveries may be cancelled.
-- `secret` returns the raw signing secret. Store it server side.
 
 ## Deliveries
 
@@ -34,11 +36,14 @@ const hook = await hsrcpay.webhooks.create({
 
 - `list` is paginated (`page`, `limit`) and filters by `webhook_id`. `retrieve` adds the attempt history (`delivery_attempts`)
   and the endpoint (`webhook`).
+- A delivery `status` is one of `WebhookDeliveryStatus` (`PENDING`, `PROCESSING`, `SUCCEEDED`, `FAILED`), an attempt
+  `status` one of `WebhookDeliveryAttemptStatus` (`PENDING`, `SUCCEEDED`, `FAILED`). Both are typed as strings, so a new
+  value does not break parsing.
 
 ## Verifying signatures
 
 Every delivery carries `X-Hsrcpay-Signature: sha256=<hex>`, the HMAC-SHA256 of the raw request body keyed with the
-endpoint's `secret`. Verify it before trusting the payload.
+endpoint's raw secret (from `webhooks.secret(id)`). Verify it before trusting the payload.
 
 ```ts
 import { constructWebhookEvent } from "@hsrcpay/sdk";

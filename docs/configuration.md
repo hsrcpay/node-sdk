@@ -39,4 +39,4 @@ await hsrcpay.payments.retrieve("pay_1", {}, { timeoutMs: 5_000, maxRetries: 0, 
 | `signal` | An `AbortSignal`. Aborting throws `HsrcpayAbortError`. |
 | `timeoutMs` | Overrides the client timeout. |
 | `maxRetries` | Overrides the client retry budget. |
-| `idempotencyKey` | Mutating calls only. Sent as the `Idempotency-Key` header. |
+| `idempotencyKey` | Mutating calls only. Sent as the `Idempotency-Key` header. The API honors it on `payments.confirm`. |

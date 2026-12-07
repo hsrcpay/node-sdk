@@ -173,7 +173,8 @@ export const webhook = (overrides: Record<string, unknown> = {}) => ({
   account_id: "acc_1",
   endpoint: "https://merchant.example/hooks",
   enabled_events: ["payment.succeeded"],
-  secret: "whsec_test_1",
+  /** Masked on every endpoint reply; only `webhookSecret` carries the raw value. */
+  secret: "whsec_***abc123",
   created_at: T,
   updated_at: T,
   ...overrides,

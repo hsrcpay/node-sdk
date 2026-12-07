@@ -27,8 +27,9 @@ const session = await hsrcpay.checkoutSessions.create({
 await hsrcpay.checkoutSessions.create({ currency: "TRY", amount: 2500, url: "https://pay.example.com/checkout" });
 ```
 
-Provide either `line_items`, or both `amount` and `url`. A paid recurring price in `line_items` becomes a subscription.
-`expires_at` accepts an ISO-8601 string or a `Date`. Send `session.token` to the payer's page.
+Provide either `line_items`, or both `amount` and `url`. `amount` is a positive integer in minor units (`2500` is 25.00).
+A paid recurring price in `line_items` becomes a subscription. `expires_at` accepts an ISO-8601 string or a `Date`.
+Send `session.token` to the payer's page.
 
 ## Browser: publishable key
 
@@ -47,3 +48,16 @@ The flow:
 2. For `amount_mode` `CUSTOMER_INPUT`, `updateAmount` with the payer's amount (within the session bounds).
 3. `prepare` stores the payer details and returns the `payment` to confirm.
 4. `payments.confirm` with the card or a saved method, then read `confirmResult` and `payment.status`.
+
+`retrieveByToken` and `updateAmount` return extra fields for the hosted page. Secret-key reads do not have them.
+
+| Field | Content |
+|---|---|
+| `payment_method_types` | Method kinds the account takes for this currency and amount, in the order `card`, `wallet`, `bank_debit`, `bank_transfer`, `crypto`. Absent when the lookup failed. |
+| `payment_methods` | Each method once: `method_key`, `kind`, `label`, `customer_actions`, `customer_countries` (null for any country). Absent when the lookup failed. |
+| `payment` | The current payment: `id`, `status`, `next_action` (`three_ds_form`, `redirect`, `qr` or `push_transfer`, or null). Null before `prepare`. |
+| `line_items[].catalog` | Display copy of the catalog `product` (`images`, `marketing_features` as plain strings, ...) and `price` (`type`, `interval` in upper case such as `MONTH`, `trial_period_days`, ...). Null for custom lines. |
+
+`custom_fields_schema` lists the fields to ask for (`key`, `label`, `type` `TEXT`, `NUMBER`, `DROPDOWN` or `CHECKBOX`,
+`required`). Send the answers by `key` in `prepare({ payer: { custom_fields_values } })`. `updateAmount` takes a
+positive integer within the session bounds.

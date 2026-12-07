@@ -14,10 +14,17 @@ export class HsrcpayApiError extends HsrcpayError {
   readonly status: number;
   /** Platform error code from `error.code`, usually the HTTP status echoed by the server. */
   readonly code: number | undefined;
-  /** Machine-readable refusal code of the few endpoints that answer `{ code }` (e.g. `immutable_field`). */
+  /**
+   * Machine-readable reason, when the API sent one: `error.details.code` of the envelope (`idempotency_key_in_use`,
+   * `payment_outcome_pending`, ...) or the `code` of a bare `{ code }` body (`immutable_field`, ...).
+   */
   readonly errorCode: string | undefined;
   readonly details: unknown;
   readonly body: unknown;
+  /** The `x-request-id` response header. Include it when you contact support. */
+  readonly requestId: string | undefined;
+  /** The `Retry-After` response header in seconds, sent with `429` and with `503` during planned maintenance. */
+  readonly retryAfter: number | undefined;
 
   constructor(params: {
     status: number;
@@ -26,6 +33,8 @@ export class HsrcpayApiError extends HsrcpayError {
     errorCode?: string;
     details?: unknown;
     body?: unknown;
+    requestId?: string;
+    retryAfter?: number;
   }) {
     super(params.message);
     this.status = params.status;
@@ -33,6 +42,8 @@ export class HsrcpayApiError extends HsrcpayError {
     this.errorCode = params.errorCode;
     this.details = params.details;
     this.body = params.body;
+    this.requestId = params.requestId;
+    this.retryAfter = params.retryAfter;
   }
 }
 

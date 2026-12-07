@@ -9,7 +9,7 @@ import {
   type RoutingPlan,
 } from "./schemas";
 
-/** Routing decisions of payments. The `include_*` flags add charges, attempts and the payment to each plan. */
+/** Routing decisions of payments. `include_charges` and `include_payment` add the charges and the payment to each plan. */
 export class RoutingPlansResource extends Resource {
   /** `account_id` is a query parameter; omit it with an API key. */
   list(params: ListRoutingPlansParams = {}, options: RequestOptions = {}): Promise<Page<RoutingPlan>> {

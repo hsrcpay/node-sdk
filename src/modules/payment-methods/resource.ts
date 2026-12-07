@@ -2,15 +2,26 @@ import { Resource } from "../../core/resource";
 import type { MutationOptions, Page, RequestOptions } from "../../core/schemas";
 import {
   AttachPaymentMethodParamsSchema,
+  CreatePaymentMethodParamsSchema,
   ListPaymentMethodsParamsSchema,
   PaymentMethodSchema,
   type AttachPaymentMethodParams,
+  type CreatePaymentMethodParams,
   type ListPaymentMethodsParams,
   type PaymentMethod,
 } from "./schemas";
 
 /** Saved payment methods. The method id identifies the account, so `retrieve`, `delete`, `attach` and `detach` take no `account_id`. */
 export class PaymentMethodsResource extends Resource {
+  /**
+   * Creates a wallet (`kind: "wallet"`) or crypto (`kind: "crypto"`) method. Unlike the other calls, `account_id` goes
+   * in the body; omit it with an API key. Card methods are saved by confirming a payment with `save: true`.
+   */
+  create(params: CreatePaymentMethodParams, options: MutationOptions = {}): Promise<PaymentMethod> {
+    const body = this.input(CreatePaymentMethodParamsSchema, params, "paymentMethods.create params");
+    return this.http.data({ method: "POST", path: "/v1/payment-methods", body, ...options }, PaymentMethodSchema);
+  }
+
   /** `account_id` is a query parameter; omit it with an API key. */
   list(params: ListPaymentMethodsParams = {}, options: RequestOptions = {}): Promise<Page<PaymentMethod>> {
     const query = this.input(ListPaymentMethodsParamsSchema, params, "paymentMethods.list params");

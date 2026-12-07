@@ -173,7 +173,7 @@ describe("response fixtures agree on both sides", () => {
 
   test("metered line with fractional usage", () => {
     const sample = invoice({
-      lines: [invoiceLine({ type: "usage", quantity: null, quantity_decimal: "12.5", usage_quantity: 12, meter_id: "mtr_1" })],
+      lines: [invoiceLine({ type: "usage", quantity: null, quantity_decimal: "12.5", usage_quantity: 12_500_000_000, meter_id: "mtr_1" })],
     });
     expect(InvoiceDtoSchema.safeParse(sample).success).toBe(true);
     expect(InvoiceSchema.safeParse(sample).success).toBe(true);

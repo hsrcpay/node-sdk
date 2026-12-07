@@ -27,7 +27,8 @@ const [usd] = await hsrcpay.customers.credits.balance("cus_1", { currency: "USD"
   and transactions come back as integer strings.
 - `issue` grants credit and needs a positive `amount`. `reason` is `PRORATION_DOWNGRADE`, `PRORATION_CANCELLATION`,
   `MANUAL` or `INVOICE_APPLY`. `subscription_change_id` links the credit to a subscription change.
-- `apply` takes available credit to a draft invoice (`invoice_id`). `max_amount` caps the amount applied.
+- `apply` takes available credit to a draft invoice (`invoice_id`). `max_amount`, when given, must be positive and caps
+  the amount applied.
 - `adjust` corrects a balance up or down. `amount` is non-zero and must not overdraw the balance. `reason` defaults to
   `MANUAL`.
 - `balance` returns one entry per currency; pass `currency` to filter. `transactions` is paginated and filters by `currency` and by `type` (`ISSUE`, `APPLY`, `ADJUST`).

@@ -56,6 +56,8 @@ export const samplePayment = (overrides: Record<string, unknown> = {}) => ({
   updated_at: "2026-01-01T00:00:00.000Z",
   checkout_session_id: null,
   installments: null,
+  preferences: { capture: "automatic", card: { authentication: "automatic" } },
+  next_action: null,
   ...overrides,
 });
 

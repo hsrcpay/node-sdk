@@ -1,11 +1,13 @@
 import { Resource } from "../../core/resource";
 import type { MutationOptions, RequestOptions } from "../../core/schemas";
 import {
+  AvailablePaymentMethodsSchema,
   ConfirmPaymentParamsSchema,
   ConfirmedPaymentSchema,
   PaymentSchema,
   PaymentTimelineParamsSchema,
   PaymentTimelineSchema,
+  type AvailablePaymentMethods,
   type ConfirmPaymentParams,
   type ConfirmedPayment,
   type Payment,
@@ -26,7 +28,16 @@ export class PublicPaymentsResource extends Resource {
   confirm(paymentId: string, params: ConfirmPaymentParams, options: MutationOptions = {}): Promise<ConfirmedPayment> {
     const id = this.id(paymentId, "paymentId");
     const body = this.input(ConfirmPaymentParamsSchema, params, "payments.confirm params");
-    return this.http.data({ method: "POST", path: `/v1/payments/${id}/confirm`, body, ...options }, ConfirmedPaymentSchema);
+    return this.http.data(
+      { method: "POST", path: `/v1/payments/${id}/confirm`, body, honorsIdempotencyKey: true, ...options },
+      ConfirmedPaymentSchema,
+    );
+  }
+
+  /** The methods the payer can choose from, once per method key. Whoever may confirm the payment may read them. */
+  methods(paymentId: string, options: RequestOptions = {}): Promise<AvailablePaymentMethods> {
+    const path = `/v1/payments/${this.id(paymentId, "paymentId")}/methods`;
+    return this.http.data({ method: "GET", path, ...options }, AvailablePaymentMethodsSchema);
   }
 
   /** The merchant can switch the timeline off for API keys (`timeline.api_enabled`); the API then answers 403. */

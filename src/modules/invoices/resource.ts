@@ -19,16 +19,22 @@ import {
 } from "./schemas";
 
 /**
- * Line items of a draft invoice. A line change answers a bare `{ code }` when refused: 409 `invoice_not_draft` or
- * `system_line_not_removable`, 400 `system_line_type_not_allowed` (read `error.errorCode`).
+ * Line items of a draft invoice. A refused line change answers a bare `{ code }` (read `error.errorCode`): 409
+ * `invoice_not_draft` when the invoice is no longer a draft, 409 `system_line_not_removable` when removing a
+ * platform-generated line, 400 `system_line_type_not_allowed` when adding a platform-generated line type.
  */
 export class InvoiceLinesResource extends Resource {
+  /** Adds a `custom`, `discount` or `tax` line; other types answer 400 `system_line_type_not_allowed`. */
   add(invoiceId: string, params: InvoiceLineItemParams, options: MutationOptions = {}): Promise<InvoiceLineItem> {
     const path = `/v1/invoices/${this.id(invoiceId, "invoiceId")}/lines`;
     const body = this.input(InvoiceLineItemParamsSchema, params, "invoices.lines.add params");
     return this.http.data({ method: "POST", path, body, ...options }, InvoiceLineItemSchema);
   }
 
+  /**
+   * Changes a draft line. Send every field the line should keep: the API resets the fields left out (see
+   * `UpdateInvoiceLineItemParams`).
+   */
   update(
     invoiceId: string,
     lineId: string,
@@ -40,6 +46,7 @@ export class InvoiceLinesResource extends Resource {
     return this.http.data({ method: "PATCH", path, body: { line }, ...options }, InvoiceLineItemSchema);
   }
 
+  /** Removes a draft line. A platform-generated line answers 409 `system_line_not_removable`. */
   remove(invoiceId: string, lineId: string, options: RequestOptions = {}): Promise<void> {
     const path = `/v1/invoices/${this.id(invoiceId, "invoiceId")}/lines/${this.id(lineId, "lineId")}`;
     return this.http.data({ method: "DELETE", path, ...options });
@@ -54,7 +61,10 @@ export class InvoicesResource extends Resource {
     this.lines = new InvoiceLinesResource(http);
   }
 
-  /** Creates a draft invoice. `account_id` is sent as a query parameter; omit it with an API key. */
+  /**
+   * Creates a draft invoice. `account_id` is sent as a query parameter; omit it with an API key. A platform-generated
+   * line type in `lines` is refused with 400 and `errorCode` `system_line_type_not_allowed`.
+   */
   create(params: CreateInvoiceParams, options: MutationOptions = {}): Promise<Invoice> {
     const { account_id, ...body } = this.input(CreateInvoiceParamsSchema, params, "invoices.create params");
     return this.http.data({ method: "POST", path: "/v1/invoices", query: { account_id }, body, ...options }, InvoiceSchema);
@@ -77,7 +87,10 @@ export class InvoicesResource extends Resource {
     return this.http.data({ method: "PATCH", path, body: { invoice }, ...options }, InvoiceSchema);
   }
 
-  /** Hard-deletes a draft invoice. */
+  /**
+   * Deletes a draft invoice: the API voids it and keeps it in the history, and gives back a customer credit applied to
+   * it. Answers 204. Any other status answers 400.
+   */
   delete(invoiceId: string, options: RequestOptions = {}): Promise<void> {
     return this.http.data({ method: "DELETE", path: `/v1/invoices/${this.id(invoiceId, "invoiceId")}`, ...options });
   }
@@ -85,24 +98,24 @@ export class InvoicesResource extends Resource {
   /** Moves a draft to `open`. */
   finalize(invoiceId: string, options: MutationOptions = {}): Promise<Invoice> {
     const path = `/v1/invoices/${this.id(invoiceId, "invoiceId")}/finalize`;
-    return this.http.data({ method: "POST", path, body: {}, ...options }, InvoiceSchema);
+    return this.http.data({ method: "POST", path, ...options }, InvoiceSchema);
   }
 
-  /** Marks an open invoice as paid outside the platform. */
+  /** Marks an `open` or `uncollectible` invoice as `paid`, for a payment collected outside the platform. */
   markPaid(invoiceId: string, options: MutationOptions = {}): Promise<Invoice> {
     const path = `/v1/invoices/${this.id(invoiceId, "invoiceId")}/mark-paid`;
-    return this.http.data({ method: "POST", path, body: {}, ...options }, InvoiceSchema);
+    return this.http.data({ method: "POST", path, ...options }, InvoiceSchema);
   }
 
-  /** Writes off an open invoice as `uncollectible`. It can still be paid or voided afterwards. */
+  /** Writes off an `open` invoice as `uncollectible`. It can still be paid or voided afterwards. */
   markUncollectible(invoiceId: string, options: MutationOptions = {}): Promise<Invoice> {
     const path = `/v1/invoices/${this.id(invoiceId, "invoiceId")}/mark-uncollectible`;
-    return this.http.data({ method: "POST", path, body: {}, ...options }, InvoiceSchema);
+    return this.http.data({ method: "POST", path, ...options }, InvoiceSchema);
   }
 
-  /** Voids a draft or open invoice. */
+  /** Voids a `draft`, `open` or `uncollectible` invoice. */
   void(invoiceId: string, options: MutationOptions = {}): Promise<Invoice> {
     const path = `/v1/invoices/${this.id(invoiceId, "invoiceId")}/void`;
-    return this.http.data({ method: "POST", path, body: {}, ...options }, InvoiceSchema);
+    return this.http.data({ method: "POST", path, ...options }, InvoiceSchema);
   }
 }

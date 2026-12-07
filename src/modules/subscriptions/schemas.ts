@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CurrencySchema, IdSchema, InstantSchema, MetadataSchema, PageParamsSchema } from "../../core/schemas";
+import { CurrencySchema, IdSchema, InstantSchema, PageParamsSchema } from "../../core/schemas";
 
 export const SubscriptionStatus = {
   ACTIVE: "active",
@@ -189,11 +189,14 @@ export type SubscriptionChangePreview = z.infer<typeof SubscriptionChangePreview
 
 export const MAX_SUBSCRIPTION_ITEM_QUANTITY = 1_000_000;
 
+/** The billing API sets no limit on the number of metadata keys. */
+const metadataParam = z.record(z.string(), z.unknown());
+
 export const SubscriptionItemParamsSchema = z.strictObject({
   price_id: IdSchema,
   /** Defaults to 1. */
   quantity: z.number().int().min(1).optional(),
-  metadata: MetadataSchema.optional(),
+  metadata: metadataParam.optional(),
 });
 export type SubscriptionItemParams = z.input<typeof SubscriptionItemParamsSchema>;
 
@@ -208,7 +211,7 @@ export const CreateSubscriptionParamsSchema = z.strictObject({
   currency: CurrencySchema,
   /** One to 20 recurring items sharing one billing cadence. */
   items: z.array(SubscriptionItemParamsSchema).min(1).max(20),
-  metadata: MetadataSchema.optional(),
+  metadata: metadataParam.optional(),
   /** Trial length in days (1 to 730); omit for no trial. */
   trial_period_days: z.number().int().positive().max(730).nullable().optional(),
   /** Overrides the account's default collection behavior for this subscription's invoices. */
@@ -228,7 +231,7 @@ export type ListSubscriptionsParams = z.input<typeof ListSubscriptionsParamsSche
 export const UpdateSubscriptionParamsSchema = z.strictObject({
   /** Changing it while in dunning schedules an immediate retry with the new method. */
   payment_method_id: IdSchema.nullable().optional(),
-  metadata: MetadataSchema.optional(),
+  metadata: metadataParam.optional(),
   collection_behavior: InvoiceCollectionBehaviorSchema.nullable().optional(),
   days_until_due: z.number().int().min(0).max(365).nullable().optional(),
 });

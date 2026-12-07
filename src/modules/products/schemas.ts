@@ -75,7 +75,20 @@ export type DeleteProductResult = z.infer<typeof DeleteProductResultSchema>;
 
 /* ---------- request parameters ---------- */
 
-const httpsUrl = z.url().refine((value) => value.startsWith("https://"), "must be an https URL");
+export const MAX_PRODUCT_URL_LENGTH = 2048;
+
+/** Same check as the API: an absolute https URL without credentials. */
+const isHttpsUrl = (value: string): boolean => {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+};
+
+/** Trimmed like the API does before it checks the value. */
+const httpsUrl = z.string().trim().max(MAX_PRODUCT_URL_LENGTH).refine(isHttpsUrl, "must be an absolute https URL");
 
 /** Optional catalog detail fields shared by create and update. */
 const productFields = {
@@ -92,13 +105,14 @@ const productFields = {
   /** 5 to 22 characters shown on card statements. */
   statement_descriptor: z
     .string()
+    .trim()
     .min(STATEMENT_DESCRIPTOR_LENGTH.min)
     .max(STATEMENT_DESCRIPTOR_LENGTH.max)
     .nullable()
     .optional(),
   tax_code: z.string().nullable().optional(),
   /** For example `seat` or `GB`, up to 12 characters. */
-  unit_label: z.string().max(MAX_UNIT_LABEL_LENGTH).nullable().optional(),
+  unit_label: z.string().trim().max(MAX_UNIT_LABEL_LENGTH).nullable().optional(),
   /** Config entitlement merge: the highest value wins. */
   entitlement_priority: z.number().int().optional(),
   /** Public product page. */

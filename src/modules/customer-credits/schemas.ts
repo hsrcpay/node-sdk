@@ -50,21 +50,26 @@ export type CustomerCreditTransaction = z.infer<typeof CustomerCreditTransaction
 
 /**
  * Amounts are integers in minor units of the currency. A JS number or an integer string is accepted; the API
- * parses both as an exact integer.
+ * parses both with `BigInt`, so a string is checked the same way here. The sign rules are the API's own: `issue`
+ * and `apply.max_amount` must be positive, `adjust` must be non-zero.
  */
-const POSITIVE_INTEGER_TEXT = /^[1-9]\d*$/;
-const NON_NEGATIVE_INTEGER_TEXT = /^(0|[1-9]\d*)$/;
-const SIGNED_INTEGER_TEXT = /^-?[1-9]\d*$/;
+const toBigInt = (value: number | string): bigint | null => {
+  try {
+    return BigInt(value);
+  } catch {
+    return null;
+  }
+};
 
-const IssueAmountSchema = z.union([z.number().int().positive(), z.string().regex(POSITIVE_INTEGER_TEXT, "must be a positive integer")]);
-const ApplyAmountSchema = z.union([
-  z.number().int().nonnegative(),
-  z.string().regex(NON_NEGATIVE_INTEGER_TEXT, "must be a non-negative integer"),
-]);
-const AdjustAmountSchema = z.union([
-  z.number().int().refine((value) => value !== 0, "must be non-zero"),
-  z.string().regex(SIGNED_INTEGER_TEXT, "must be a non-zero integer"),
-]);
+const integerAmount = (check: (value: bigint) => boolean, message: string) =>
+  z.union([z.number().int(), z.string()]).refine((value) => {
+    const parsed = toBigInt(value);
+    return parsed !== null && check(parsed);
+  }, message);
+
+const IssueAmountSchema = integerAmount((value) => value > 0n, "must be a positive integer");
+const ApplyAmountSchema = integerAmount((value) => value > 0n, "must be a positive integer");
+const AdjustAmountSchema = integerAmount((value) => value !== 0n, "must be a non-zero integer");
 
 /**
  * Customer credit routes read no `account_id`: the customer id already identifies the account. Only the

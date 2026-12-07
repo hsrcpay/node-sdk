@@ -12,7 +12,9 @@ All amounts are integers in minor units. Currencies: `USD`, `TRY`, `EUR`, `GBP`.
 | `payments.confirm(id, params, options?)` | `POST /v1/payments/:id/confirm` | Attaches a method and runs the confirmation. |
 | `payments.capture(id, options?)` | `POST /v1/payments/:id/capture` | Captures an authorized payment in full. |
 | `payments.cancel(id, options?)` | `POST /v1/payments/:id/cancel` | Voids an authorized payment before capture. |
-| `payments.refund(id, params?, options?)` | `POST /v1/payments/:id/refund` | Refunds a succeeded payment in full. |
+| `payments.refund(id, params?, options?)` | `POST /v1/payments/:id/refund` | Refunds a succeeded payment in full, or returns the funds of a payment in `REQUIRES_REVIEW`. |
+| `payments.accept(id, options?)` | `POST /v1/payments/:id/accept` | Accepts the crypto funds of a payment in `REQUIRES_REVIEW`. |
+| `payments.methods(id, options?)` | `GET /v1/payments/:id/methods` | The methods the payment can be paid with. |
 | `payments.timeline(id, params?, options?)` | `GET /v1/payments/:id/timeline` | Routing, attempts, 3D Secure and fallbacks. Cursor with `starting_after`. |
 
 ### Create
@@ -23,18 +25,48 @@ await hsrcpay.payments.create({
   currency: "TRY",
   customer_id: "cus_...",
   price_id: "price_...",
-  auto_capture: true,        // must not be false together with installments
-  secure_mode: "auto",       // "auto" | true | false
-  installments: 3,           // 1 to 64
+  installments: 3,           // 1 to 64, needs preferences.capture "automatic" (the default)
+  preferences: {
+    capture: "automatic",    // "manual" only authorizes; capture later
+    card: { authentication: "automatic" }, // "automatic" | "required" | "off"
+    // methodKinds: ["card", "wallet", "crypto"],
+    // channel: "web",       // "web" | "mobile_app": picks redirect or QR for wallets
+    // reuse: "customer_initiated",
+    // configIds: ["ppc_..."], // pin provider configs; skips the routing policy
+  },
   metadata: { order_id: "1042" },
 });
 ```
 
+Every `preferences` field is optional and the keys are camelCase. The payment returns them as `payment.preferences`,
+with `capture` and `card.authentication` always filled in.
+
 ### Confirm
 
-`payment_method` is a card or a saved method id. `routing_strategy` optionally pins a provider (see the API docs).
-The result carries the updated `payment` and a `confirmResult` with `ok`, the per-provider `results`,
-`latest_attempt` (decline class and codes, `retryable`) and `paymentNextAction` when the payer must be redirected.
+`payment_method` is one of:
+
+- a card: `{ type: "card", data: { name, pan, month, year, cvv }, save?: true }`;
+- a card the provider's own page collects: `{ type: "card", hosted: true }` (never saved);
+- a wallet: `{ type: "wallet", data: { brand: "cash_app_pay" | "papara" | "paypal", handle?, cashtag? } }`;
+- crypto: `{ type: "crypto", data: { asset: "usdc", network: "solana", payer_address?, refund_address? } }`;
+- a saved method: `{ id: "pm_..." }`.
+
+`preferences` overrides the payment's preferences for this confirm (same keys as on create; left-out fields keep their
+value). `configIds` pins provider configs; without a pin, the [routing policy](routing-policy.md) or autopilot decides.
+`payer_identity` passes the payer's IP and user agent.
+
+The result carries the updated `payment` and a `confirmResult` with `ok`, the per-provider `results`, `latest_attempt`
+(decline class and codes, `customer_action`, `retryable`) and `paymentNextAction` when the payer must act:
+
+```ts
+const next = confirmResult.paymentNextAction;
+if (next?.type === "three_ds_form" || next?.type === "redirect") redirect(next.url);
+else if (next?.type === "qr") showQr(next.data);
+else if (next?.type === "push_transfer") showDeposit(next.address, next.asset, next.network, next.amount, next.expires_at);
+```
+
+The same shape is on `payment.next_action` while the payment is `REQUIRES_ACTION` (null otherwise). Only `confirm`
+honors `idempotencyKey`.
 
 ### Refund
 
@@ -42,24 +74,39 @@ The result carries the updated `payment` and a `confirmResult` with `ok`, the pe
 await hsrcpay.payments.refund("pay_...", { reason: "CUSTOMER_REQUEST" });
 ```
 
-Reasons: `DEFAULT`, `CUSTOMER_REQUEST`, `RESTOCK`, `FRAUD`, `OTHER` (use `reason_other` with `OTHER`).
+Reasons: `DEFAULT`, `CUSTOMER_REQUEST`, `RESTOCK`, `FRAUD`, `OTHER` (use `reason_other` with `OTHER`). A crypto refund
+also takes `destination` (`{ address, network, asset?, memo? }`, required when the provider refunds to an address) and
+`overpay_return: true` to send back only the overpaid part.
+
+### Review
+
+A crypto payment whose funds arrive outside the quote tolerance goes to `REQUIRES_REVIEW`. Accept what arrived with
+`payments.accept(id)` (the payment succeeds), or return it with `payments.refund(id, { destination })`.
+
+### Available methods
+
+`payments.methods(id)` returns `{ methods: [{ method_key, kind, label, customer_actions, customer_countries }] }`,
+one entry per method key. The publishable-key client has it too.
 
 ### Include flags
 
 `include_charges` embeds `charges` (and `latest_attempt`), `include_routing_plans` embeds `routing_plans`,
 `include_customer` embeds `customer` and `include_events` embeds the timeline `events`. A flag set to `false` is not
 sent: the API treats any value it receives as on, so leaving a flag out is the only way to turn it off.
+`include_payment_provider_details` is reserved by the API and has no effect.
 
 ## Charges
 
 `charges.retrieve(id, { include_attempt_details })` and `charges.list({ page, limit })`. A charge is one provider
-attempt: `attempt_no`, `attempt_reason`, `routing_origin`, `decline_class`, the provider ids and a
-`payment_provider_config_snapshot` of the config it ran with. `include_attempt_details` adds `attempt_details`
-(authorizations, captures and 3D Secure challenges).
+attempt: `attempt_no`, `attempt_reason`, `routing_origin`, `decline_class`, `provider_identifier`,
+`payment_provider_config_id`, `method_key` (for example `card:visa`), `operation`, `capture_mode`, `customer_action`,
+an `execution` snapshot of the routing step it ran, and a crypto `quote` (null for other methods).
+`include_attempt_details` adds `attempt_details` (authorizations, captures and 3D Secure challenges).
 
 ## Refunds
 
-`refunds.retrieve(id)` and `refunds.list({ payment_id, charge_id, page, limit })`.
+`refunds.retrieve(id)` and `refunds.list({ payment_id, charge_id, page, limit })`. Crypto refunds also carry
+`destination`, `asset_amount`, `rate`, `provider_quote_id` and `overpay_return`.
 
 ## Pagination
 
@@ -67,5 +114,7 @@ List methods return `{ data, total, page, limit, pages }`. Request the next page
 
 ## Statuses
 
-Payment: `CREATED`, `REQUIRES_PAYMENT_METHOD`, `REQUIRES_ACTION`, `PROCESSING`, `SUCCEEDED`, `AUTHORIZED`, `CANCELED`,
-`REFUNDED`, `EXPIRED`. The enum objects (`PaymentStatus`, `ChargeStatus`, `RefundReason`, `Currency`) are exported.
+Payment: `CREATED`, `REQUIRES_PAYMENT_METHOD`, `REQUIRES_ACTION`, `PROCESSING`, `REQUIRES_REVIEW`, `SUCCEEDED`,
+`AUTHORIZED`, `CANCELED`, `REFUNDED`, `EXPIRED`. Charge statuses add `PROCESSING`, `UNDERPAID` and `OVERPAID` for
+crypto and async methods. The enum objects (`PaymentStatus`, `ChargeStatus`, `RefundReason`, `RoutingOrigin`,
+`Currency`, ...) are exported.

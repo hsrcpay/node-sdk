@@ -53,7 +53,7 @@ export const CustomerAddressInputSchema = z.strictObject({
   type: AddressTypeSchema,
   is_default: z.boolean().optional(),
   label: z.string().nullable().optional(),
-  country: z.string().min(1),
+  country: z.string(),
   city: z.string().nullable().optional(),
   state: z.string().nullable().optional(),
   line1: z.string().nullable().optional(),
@@ -84,15 +84,12 @@ export const ListCustomersParamsSchema = PageParamsSchema.extend({
 });
 export type ListCustomersParams = z.input<typeof ListCustomersParamsSchema>;
 
+/** Profile fields only. Manage addresses with `customers.addresses`. */
 export const UpdateCustomerParamsSchema = z.strictObject({
   name: z.string().optional(),
   email: z.email().optional(),
   phone: z.string().optional(),
   country: z.string().optional(),
-  address: z.string().optional(),
-  city: z.string().optional(),
-  state: z.string().optional(),
-  zip: z.string().optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
 });
 export type UpdateCustomerParams = z.input<typeof UpdateCustomerParamsSchema>;

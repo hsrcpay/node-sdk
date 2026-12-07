@@ -31,6 +31,7 @@ export class WebhooksResource extends Resource {
     return this.http.data({ method: "GET", path: "/v1/webhooks", query, ...options }, z.array(WebhookSchema));
   }
 
+  /** The server generates the signing secret. The reply shows it masked: read it with `secret(id)`. */
   create(params: CreateWebhookParams, options: MutationOptions = {}): Promise<Webhook> {
     const { account_id, ...body } = this.input(CreateWebhookParamsSchema, params, "webhooks.create params");
     return this.http.data({ method: "POST", path: "/v1/webhooks", query: { account_id }, body, ...options }, WebhookSchema);

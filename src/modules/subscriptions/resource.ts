@@ -32,8 +32,11 @@ export class SubscriptionChangesResource extends Resource {
   }
 
   /**
-   * Upgrades, downgrades, changes a quantity, or adds or removes an item. An immediate change is applied and prorated
-   * right away; a `period_end` change applies before the next renewal.
+   * Upgrades, downgrades, changes a quantity, or adds or removes an item. An immediate change is prorated right away.
+   * When it owes an amount it is invoiced first: with `payment_behavior: "pending_if_incomplete"` (the default) it stays
+   * `pending_payment` until that invoice is paid and ends `expired` or `payment_failed` when it is not; with
+   * `allow_incomplete` it applies at once. Other immediate changes apply right away; a `period_end` change applies
+   * before the next renewal.
    */
   schedule(subscriptionId: string, params: SubscriptionChangeParams, options: MutationOptions = {}): Promise<SubscriptionChange> {
     const path = `/v1/subscriptions/${this.id(subscriptionId, "subscriptionId")}/changes`;
@@ -48,7 +51,12 @@ export class SubscriptionChangesResource extends Resource {
     return this.http.data({ method: "POST", path, body, ...options }, SubscriptionChangePreviewSchema);
   }
 
-  /** Cancels a change scheduled for the end of the period. Other statuses answer 409. */
+  /**
+   * Cancels a pending change: one scheduled for the end of the period, or an immediate one waiting in `pending_payment`
+   * for its proration invoice. That invoice is voided, or credited back to the customer when it was paid meanwhile.
+   * When the invoice is already paid the change is applied instead and the call answers 409. A change that is already
+   * `canceled` is returned as is; other statuses answer 409.
+   */
   cancel(
     subscriptionId: string,
     changeId: string,
@@ -94,8 +102,10 @@ export class SubscriptionsResource extends Resource {
   }
 
   /**
-   * Cancels immediately (default) or at the end of the current period. Immediate cancel voids open invoices and, with
-   * `prorate`, credits the unused part of a paid period. `prorate` with `cancel_at_period_end` is rejected.
+   * Cancels immediately (default) or at the end of the current period. Automatic collection stops; open invoices stay
+   * open and payable until they are paid or voided with `invoices.void`. An immediate cancel also bills a closing
+   * invoice for the final partial period and, with `prorate`, credits the unused part of the paid period when no
+   * invoice was open. `prorate` with `cancel_at_period_end` is rejected.
    */
   cancel(subscriptionId: string, params: CancelSubscriptionParams = {}, options: MutationOptions = {}): Promise<Subscription> {
     const path = `/v1/subscriptions/${this.id(subscriptionId, "subscriptionId")}/cancel`;
@@ -106,6 +116,6 @@ export class SubscriptionsResource extends Resource {
   /** Clears `cancel_at_period_end` on a subscription scheduled to cancel. */
   resume(subscriptionId: string, options: MutationOptions = {}): Promise<Subscription> {
     const path = `/v1/subscriptions/${this.id(subscriptionId, "subscriptionId")}/resume`;
-    return this.http.data({ method: "POST", path, body: {}, ...options }, SubscriptionSchema);
+    return this.http.data({ method: "POST", path, ...options }, SubscriptionSchema);
   }
 }

@@ -51,13 +51,13 @@ const customerEmailFields = {
 /* ---------- response ---------- */
 
 export const BillingSettingsSchema = z.looseObject({
-  collection: z.object(collectionFields),
-  dunning: z.object(dunningFields),
-  trial: z.object(trialFields),
-  renewal: z.object(renewalFields),
-  proration: z.object(prorationFields),
-  invoice: z.object(invoiceFields),
-  customer_emails: z.object(customerEmailFields),
+  collection: z.looseObject(collectionFields),
+  dunning: z.looseObject(dunningFields),
+  trial: z.looseObject(trialFields),
+  renewal: z.looseObject(renewalFields),
+  proration: z.looseObject(prorationFields),
+  invoice: z.looseObject(invoiceFields),
+  customer_emails: z.looseObject(customerEmailFields),
 });
 export type BillingSettings = z.infer<typeof BillingSettingsSchema>;
 
@@ -71,7 +71,10 @@ export const RetrieveBillingSettingsParamsSchema = z.strictObject({
 });
 export type RetrieveBillingSettingsParams = z.input<typeof RetrieveBillingSettingsParamsSchema>;
 
-/** Partial update: omitted sections and fields keep their current value. */
+/**
+ * Partial update: omitted sections keep their current values. Inside a section you send, give every field you want to
+ * keep: the API currently resets the fields left out of a sent section to their defaults.
+ */
 export const UpdateBillingSettingsParamsSchema = z.strictObject({
   account_id: accountIdParam,
   collection: z.strictObject(collectionFields).partial().optional(),

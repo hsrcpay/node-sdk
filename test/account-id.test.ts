@@ -1,7 +1,7 @@
 /**
  * Where `account_id` travels, per endpoint, mirroring the backend handlers:
  * - "query": `query.account_id || actor account`
- * - "body": `body.account_id || actor account` (products.create only)
+ * - "body": `body.account_id || actor account` (products.create, paymentMethods.create)
  * - "none": the resource id identifies the account, the parameter does not exist
  */
 import { describe, expect, test } from "bun:test";
@@ -20,16 +20,32 @@ const cases: Array<[string, "query" | "body" | "none", Call]> = [
   ["payments.cancel", "none", (c) => c.payments.cancel("pay_1")],
   ["payments.refund", "none", (c) => c.payments.refund("pay_1")],
   ["payments.timeline", "none", (c) => c.payments.timeline("pay_1")],
+  ["payments.accept", "none", (c) => c.payments.accept("pay_1")],
+  ["payments.methods", "none", (c) => c.payments.methods("pay_1")],
   ["charges.list", "query", (c, a) => c.charges.list({ account_id: a })],
   ["charges.retrieve", "none", (c) => c.charges.retrieve("ch_1")],
   ["refunds.list", "query", (c, a) => c.refunds.list({ account_id: a })],
   ["refunds.retrieve", "none", (c) => c.refunds.retrieve("ref_1")],
+  ["transactions.retrieve", "none", (c) => c.transactions.retrieve("pay_1")],
+  ["routingPlans.list", "query", (c, a) => c.routingPlans.list({ account_id: a })],
+  ["routingPlans.retrieve", "none", (c) => c.routingPlans.retrieve("rp_1")],
+  ["routingPolicy.retrieve", "query", (c, a) => c.routingPolicy.retrieve({ account_id: a })],
+  ["routingPolicy.save", "query", (c, a) => c.routingPolicy.save({ rules: [], account_id: a })],
+  ["routingPolicy.disable", "query", (c, a) => c.routingPolicy.disable({ account_id: a })],
+  [
+    "routingPolicy.simulate",
+    "query",
+    (c, a) => c.routingPolicy.simulate({ sample: { amount_minor: 100, currency: "USD", method: { kind: "card", brand: "visa" } }, account_id: a }),
+  ],
+  ["routingPolicy.versions.list", "query", (c, a) => c.routingPolicy.versions.list({ account_id: a })],
+  ["routingPolicy.versions.retrieve", "query", (c, a) => c.routingPolicy.versions.retrieve("rpol_1", { account_id: a })],
   ["customers.create", "query", (c, a) => c.customers.create({ name: "A", account_id: a })],
   ["customers.list", "query", (c, a) => c.customers.list({ account_id: a })],
   ["customers.retrieve", "none", (c) => c.customers.retrieve("cus_1")],
   ["customers.update", "none", (c) => c.customers.update("cus_1", { name: "B" })],
   ["customers.delete", "none", (c) => c.customers.delete("cus_1")],
   ["customers.addresses.create", "none", (c) => c.customers.addresses.create("cus_1", { type: "BILLING", is_default: true, country: "TR" })],
+  ["paymentMethods.create", "body", (c, a) => c.paymentMethods.create({ kind: "crypto", asset: "usdc", network: "solana", account_id: a })],
   ["products.create", "body", (c, a) => c.products.create({ name: "P", account_id: a })],
   ["products.list", "query", (c, a) => c.products.list({ account_id: a })],
   ["products.retrieve", "none", (c) => c.products.retrieve("prod_1")],
@@ -100,6 +116,9 @@ describe("account_id placement", () => {
       () => c.payments.list(),
       () => c.charges.list(),
       () => c.refunds.list(),
+      () => c.routingPlans.list(),
+      () => c.routingPolicy.retrieve(),
+      () => c.routingPolicy.versions.list(),
       () => c.customers.create({ name: "A" }),
       () => c.customers.list(),
       () => c.products.create({ name: "P" }),

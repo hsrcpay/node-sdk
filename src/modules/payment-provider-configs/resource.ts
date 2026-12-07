@@ -3,108 +3,89 @@ import { Resource } from "../../core/resource";
 import type { HttpClient } from "../../core/http";
 import type { MutationOptions, Page, RequestOptions } from "../../core/schemas";
 import {
+  CreatePaymentProviderConfigFeeRuleParamsSchema,
   CreatePaymentProviderConfigParamsSchema,
-  DeleteAcknowledgementSchema,
+  GetPaymentProviderConfigRoutingParamsSchema,
   ListPaymentProviderConfigsParamsSchema,
-  PaymentProviderConfigFeeInputSchema,
-  PaymentProviderConfigFeeSchema,
-  PaymentProviderConfigRoutingRuleParamsSchema,
-  PaymentProviderConfigRoutingRuleSchema,
+  PaymentProviderConfigFeeRuleOptionsSchema,
+  PaymentProviderConfigFeeRuleViewSchema,
+  PaymentProviderConfigRoutingSchema,
   PaymentProviderConfigSchema,
-  UpdatePaymentProviderConfigFeeParamsSchema,
+  UpdatePaymentProviderConfigFeeRuleParamsSchema,
   UpdatePaymentProviderConfigParamsSchema,
+  type CreatePaymentProviderConfigFeeRuleParams,
   type CreatePaymentProviderConfigParams,
-  type DeleteAcknowledgement,
+  type GetPaymentProviderConfigRoutingParams,
   type ListPaymentProviderConfigsParams,
   type PaymentProviderConfig,
-  type PaymentProviderConfigFee,
-  type PaymentProviderConfigFeeInput,
-  type PaymentProviderConfigRoutingRule,
-  type PaymentProviderConfigRoutingRuleParams,
-  type UpdatePaymentProviderConfigFeeParams,
+  type PaymentProviderConfigFeeRuleOptions,
+  type PaymentProviderConfigFeeRuleView,
+  type PaymentProviderConfigRouting,
+  type UpdatePaymentProviderConfigFeeRuleParams,
   type UpdatePaymentProviderConfigParams,
 } from "./schemas";
 
-/** Fee rows of one config. The config id identifies the account, so no `account_id` here. */
-export class PaymentProviderConfigFeesResource extends Resource {
-  list(configId: string, options: RequestOptions = {}): Promise<PaymentProviderConfigFee[]> {
-    const path = `/v1/payment-provider-configs/${this.id(configId, "configId")}/fees`;
-    return this.http.data({ method: "GET", path, ...options }, z.array(PaymentProviderConfigFeeSchema));
+/**
+ * Fee rules of one config. The config id identifies the account, so no `account_id` here.
+ * Writes are live mode only: sandbox keys get 403.
+ */
+export class PaymentProviderConfigFeeRulesResource extends Resource {
+  private path(configId: string, ruleId?: string): string {
+    const base = `/v1/payment-provider-configs/${this.id(configId, "configId")}/fee-rules`;
+    return ruleId === undefined ? base : `${base}/${this.id(ruleId, "ruleId")}`;
   }
 
-  create(configId: string, params: PaymentProviderConfigFeeInput, options: MutationOptions = {}): Promise<PaymentProviderConfigFee> {
-    const id = this.id(configId, "configId");
-    const body = this.input(PaymentProviderConfigFeeInputSchema, params, "paymentProviderConfigs.fees.create params");
-    return this.http.data(
-      { method: "POST", path: `/v1/payment-provider-configs/${id}/fees`, body, ...options },
-      PaymentProviderConfigFeeSchema,
-    );
-  }
-
-  update(
-    configId: string,
-    feeId: string,
-    params: UpdatePaymentProviderConfigFeeParams,
-    options: MutationOptions = {},
-  ): Promise<PaymentProviderConfigFee> {
-    const path = `/v1/payment-provider-configs/${this.id(configId, "configId")}/fees/${this.id(feeId, "feeId")}`;
-    const body = this.input(UpdatePaymentProviderConfigFeeParamsSchema, params, "paymentProviderConfigs.fees.update params");
-    return this.http.data({ method: "PATCH", path, body, ...options }, PaymentProviderConfigFeeSchema);
-  }
-
-  delete(configId: string, feeId: string, options: RequestOptions = {}): Promise<DeleteAcknowledgement> {
-    const path = `/v1/payment-provider-configs/${this.id(configId, "configId")}/fees/${this.id(feeId, "feeId")}`;
-    return this.http.data({ method: "DELETE", path, ...options }, DeleteAcknowledgementSchema);
-  }
-}
-
-/** Routing rules of one config, evaluated in order. */
-export class PaymentProviderConfigRulesResource extends Resource {
-  list(configId: string, options: RequestOptions = {}): Promise<PaymentProviderConfigRoutingRule[]> {
-    const path = `/v1/payment-provider-configs/${this.id(configId, "configId")}/rules`;
-    return this.http.data({ method: "GET", path, ...options }, z.array(PaymentProviderConfigRoutingRuleSchema));
+  /** Every rule of the config, not paginated: any method first, then by installments, card origin and currency. */
+  list(configId: string, options: RequestOptions = {}): Promise<PaymentProviderConfigFeeRuleView[]> {
+    return this.http.data({ method: "GET", path: this.path(configId), ...options }, z.array(PaymentProviderConfigFeeRuleViewSchema));
   }
 
   create(
     configId: string,
-    params: PaymentProviderConfigRoutingRuleParams,
+    params: CreatePaymentProviderConfigFeeRuleParams,
     options: MutationOptions = {},
-  ): Promise<PaymentProviderConfigRoutingRule> {
-    const id = this.id(configId, "configId");
-    const body = this.input(PaymentProviderConfigRoutingRuleParamsSchema, params, "paymentProviderConfigs.rules.create params");
-    return this.http.data(
-      { method: "POST", path: `/v1/payment-provider-configs/${id}/rules`, body, ...options },
-      PaymentProviderConfigRoutingRuleSchema,
-    );
+  ): Promise<PaymentProviderConfigFeeRuleView> {
+    const path = this.path(configId);
+    const body = this.input(CreatePaymentProviderConfigFeeRuleParamsSchema, params, "paymentProviderConfigs.feeRules.create params");
+    return this.http.data({ method: "POST", path, body, ...options }, PaymentProviderConfigFeeRuleViewSchema);
   }
 
-  /** Replaces the conditions of the rule. */
+  /** PUT, but every field is optional: fields left out keep their value. */
   update(
     configId: string,
     ruleId: string,
-    params: PaymentProviderConfigRoutingRuleParams,
+    params: UpdatePaymentProviderConfigFeeRuleParams,
     options: MutationOptions = {},
-  ): Promise<PaymentProviderConfigRoutingRule> {
-    const path = `/v1/payment-provider-configs/${this.id(configId, "configId")}/rules/${this.id(ruleId, "ruleId")}`;
-    const body = this.input(PaymentProviderConfigRoutingRuleParamsSchema, params, "paymentProviderConfigs.rules.update params");
-    return this.http.data({ method: "PATCH", path, body, ...options }, PaymentProviderConfigRoutingRuleSchema);
+  ): Promise<PaymentProviderConfigFeeRuleView> {
+    const path = this.path(configId, ruleId);
+    const body = this.input(UpdatePaymentProviderConfigFeeRuleParamsSchema, params, "paymentProviderConfigs.feeRules.update params");
+    return this.http.data({ method: "PUT", path, body, ...options }, PaymentProviderConfigFeeRuleViewSchema);
   }
 
-  delete(configId: string, ruleId: string, options: RequestOptions = {}): Promise<DeleteAcknowledgement> {
-    const path = `/v1/payment-provider-configs/${this.id(configId, "configId")}/rules/${this.id(ruleId, "ruleId")}`;
-    return this.http.data({ method: "DELETE", path, ...options }, DeleteAcknowledgementSchema);
+  /** Resolves `true` on success. */
+  delete(configId: string, ruleId: string, options: RequestOptions = {}): Promise<boolean> {
+    return this.http.data({ method: "DELETE", path: this.path(configId, ruleId), ...options }, z.boolean());
+  }
+
+  /** What a rule of this config can match: the allowed methods, card origins, currencies and the percent range. */
+  options(configId: string, options: RequestOptions = {}): Promise<PaymentProviderConfigFeeRuleOptions> {
+    return this.http.data(
+      { method: "GET", path: `${this.path(configId)}/options`, ...options },
+      PaymentProviderConfigFeeRuleOptionsSchema,
+    );
   }
 }
 
-/** Merchant integrations with a payment provider. Fee rows and routing rules are `fees` and `rules`. */
+/**
+ * The account's connections to payment providers. Fee rules are `feeRules`.
+ * Writes are live mode only: sandbox keys (`sk_test_`) can read configs, but create, update and delete answer 403.
+ */
 export class PaymentProviderConfigsResource extends Resource {
-  readonly fees: PaymentProviderConfigFeesResource;
-  readonly rules: PaymentProviderConfigRulesResource;
+  readonly feeRules: PaymentProviderConfigFeeRulesResource;
 
   constructor(http: HttpClient) {
     super(http);
-    this.fees = new PaymentProviderConfigFeesResource(http);
-    this.rules = new PaymentProviderConfigRulesResource(http);
+    this.feeRules = new PaymentProviderConfigFeeRulesResource(http);
   }
 
   /** `account_id` is a query parameter; omit it with an API key. */
@@ -122,21 +103,33 @@ export class PaymentProviderConfigsResource extends Resource {
     );
   }
 
-  /** The config id identifies the account; there is no `account_id` parameter. */
+  /** With its `fee_rules`. The config id identifies the account; there is no `account_id` parameter. */
   retrieve(configId: string, options: RequestOptions = {}): Promise<PaymentProviderConfig> {
     const path = `/v1/payment-provider-configs/${this.id(configId, "configId")}`;
     return this.http.data({ method: "GET", path, ...options }, PaymentProviderConfigSchema);
   }
 
+  /** PUT, but every field is optional: fields left out keep their value. */
   update(configId: string, params: UpdatePaymentProviderConfigParams, options: MutationOptions = {}): Promise<PaymentProviderConfig> {
     const path = `/v1/payment-provider-configs/${this.id(configId, "configId")}`;
     const body = this.input(UpdatePaymentProviderConfigParamsSchema, params, "paymentProviderConfigs.update params");
     return this.http.data({ method: "PUT", path, body, ...options }, PaymentProviderConfigSchema);
   }
 
-  /** Resolves `true` on success. */
+  /** Soft delete; charges keep pointing to the config. Resolves `true` on success. */
   delete(configId: string, options: RequestOptions = {}): Promise<boolean> {
     const path = `/v1/payment-provider-configs/${this.id(configId, "configId")}`;
     return this.http.data({ method: "DELETE", path, ...options }, z.boolean());
+  }
+
+  /** The rules of the active routing policy that list the config. `account_id` is a query parameter. */
+  routing(
+    configId: string,
+    params: GetPaymentProviderConfigRoutingParams = {},
+    options: RequestOptions = {},
+  ): Promise<PaymentProviderConfigRouting> {
+    const path = `/v1/payment-provider-configs/${this.id(configId, "configId")}/routing`;
+    const query = this.input(GetPaymentProviderConfigRoutingParamsSchema, params, "paymentProviderConfigs.routing params");
+    return this.http.data({ method: "GET", path, query, ...options }, PaymentProviderConfigRoutingSchema);
   }
 }

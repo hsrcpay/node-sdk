@@ -1,62 +1,42 @@
-import { z } from "zod";
 import { Resource } from "../../core/resource";
-import type { HttpClient } from "../../core/http";
-import type { RequestOptions } from "../../core/schemas";
+import type { Query } from "../../core/http";
+import type { Page, RequestOptions } from "../../core/schemas";
 import {
-  ListPaymentProviderMethodsParamsSchema,
   ListPaymentProvidersParamsSchema,
-  PaymentProviderMethodSchema,
   PaymentProviderSchema,
-  RetrievePaymentProviderMethodParamsSchema,
-  type ListPaymentProviderMethodsParams,
+  RetrievePaymentProviderParamsSchema,
   type ListPaymentProvidersParams,
   type PaymentProvider,
-  type PaymentProviderMethod,
-  type RetrievePaymentProviderMethodParams,
+  type RetrievePaymentProviderParams,
 } from "./schemas";
 
-/** Method templates of the provider catalog (`/v1/payment-provider-methods`). Not nested under a provider path. */
-export class PaymentProviderMethodsResource extends Resource {
-  /** Not paginated: the whole filtered list comes back in one response. */
-  list(params: ListPaymentProviderMethodsParams = {}, options: RequestOptions = {}): Promise<PaymentProviderMethod[]> {
-    const query = this.input(ListPaymentProviderMethodsParamsSchema, params, "paymentProviders.methods.list params");
-    return this.http.data(
-      { method: "GET", path: "/v1/payment-provider-methods", query, ...options },
-      z.array(PaymentProviderMethodSchema),
-    );
-  }
-
-  retrieve(
-    methodId: string,
-    params: RetrievePaymentProviderMethodParams = {},
-    options: RequestOptions = {},
-  ): Promise<PaymentProviderMethod> {
-    const query = this.input(RetrievePaymentProviderMethodParamsSchema, params, "paymentProviders.methods.retrieve params");
-    const path = `/v1/payment-provider-methods/${this.id(methodId, "methodId")}`;
-    return this.http.data({ method: "GET", path, query, ...options }, PaymentProviderMethodSchema);
-  }
-}
+/**
+ * `sandbox_mode=false` means production only, so it is sent as a string: the HTTP client drops a boolean `false`.
+ */
+const catalogQuery = <T extends { sandbox_mode?: boolean | undefined }>({ sandbox_mode, ...rest }: T): Query => ({
+  ...(rest as Query),
+  sandbox_mode: sandbox_mode === undefined ? undefined : String(sandbox_mode),
+});
 
 /**
- * Payment provider catalog. Create and update are reserved to the system actor and are not exposed.
- * Method templates are available as `paymentProviders.methods`.
+ * The read-only provider catalog. Each entry lists the credentials and options a connection needs and the methods
+ * the provider supports. Connect a provider with `paymentProviderConfigs.create`.
  */
 export class PaymentProvidersResource extends Resource {
-  readonly methods: PaymentProviderMethodsResource;
-
-  constructor(http: HttpClient) {
-    super(http);
-    this.methods = new PaymentProviderMethodsResource(http);
+  /** One page of the catalog, ordered by name. */
+  list(params: ListPaymentProvidersParams = {}, options: RequestOptions = {}): Promise<Page<PaymentProvider>> {
+    const query = catalogQuery(this.input(ListPaymentProvidersParamsSchema, params, "paymentProviders.list params"));
+    return this.http.page({ method: "GET", path: "/v1/payment-providers", query, ...options }, PaymentProviderSchema);
   }
 
-  /** Not paginated: the whole catalog comes back in one response. */
-  list(params: ListPaymentProvidersParams = {}, options: RequestOptions = {}): Promise<PaymentProvider[]> {
-    const query = this.input(ListPaymentProvidersParamsSchema, params, "paymentProviders.list params");
-    return this.http.data({ method: "GET", path: "/v1/payment-providers", query, ...options }, z.array(PaymentProviderSchema));
-  }
-
-  retrieve(providerId: string, options: RequestOptions = {}): Promise<PaymentProvider> {
-    const path = `/v1/payment-providers/${this.id(providerId, "providerId")}`;
-    return this.http.data({ method: "GET", path, ...options }, PaymentProviderSchema);
+  /** One provider by its identifier, for example `stripe`. */
+  retrieve(
+    identifier: string,
+    params: RetrievePaymentProviderParams = {},
+    options: RequestOptions = {},
+  ): Promise<PaymentProvider> {
+    const path = `/v1/payment-providers/${this.id(identifier, "identifier")}`;
+    const query = catalogQuery(this.input(RetrievePaymentProviderParamsSchema, params, "paymentProviders.retrieve params"));
+    return this.http.data({ method: "GET", path, query, ...options }, PaymentProviderSchema);
   }
 }

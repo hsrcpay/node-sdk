@@ -42,15 +42,16 @@ Amounts are integers in minor units (`2500` is 25.00). Keys starting with `sk_te
 
 | Resource | Methods |
 |---|---|
-| `payments` | `create`, `retrieve`, `list`, `confirm`, `capture`, `cancel`, `refund`, `timeline` |
+| `payments` | `create`, `retrieve`, `list`, `confirm`, `capture`, `cancel`, `refund`, `accept`, `methods`, `timeline` |
 | `charges`, `refunds` | `retrieve`, `list` |
 | `transactions` | `retrieve` |
 | `routingPlans` | `list`, `retrieve` |
+| `routingPolicy` (+ `versions`) | `retrieve`, `save`, `disable`, `simulate`; `versions.list`, `versions.retrieve` |
 | `disputes` | `list`, `retrieve`, `update`, `accept`, `createTest`, `closeTest` |
-| `paymentMethods` | `list`, `retrieve`, `delete`, `attach`, `detach` |
-| `paymentProviders` (+ `methods`) | `list`, `retrieve` |
-| `paymentProviderConfigs` (+ `fees`, `rules`) | `list`, `create`, `retrieve`, `update`, `delete`; `fees` and `rules`: `list`, `create`, `update`, `delete` |
-| `customers` (+ `addresses`, `credits`, `entitlements`) | `create`, `retrieve`, `list`, `update`, `delete`; `credits.balance`, `transactions`, `issue`, `apply`, `adjust`; `entitlements.active`, `grants.*`, `creditLedger.*` |
+| `paymentMethods` | `list`, `retrieve`, `create`, `delete`, `attach`, `detach` |
+| `paymentProviders` | `list`, `retrieve` |
+| `paymentProviderConfigs` (+ `feeRules`) | `list`, `create`, `retrieve`, `update`, `delete`, `routing`; `feeRules.list`, `create`, `update`, `delete`, `options` |
+| `customers` (+ `addresses`, `credits`, `entitlements`) | `create`, `retrieve`, `list`, `update`, `delete`; `addresses.create`, `update`, `markPrimary`, `delete`; `credits.balance`, `transactions`, `issue`, `apply`, `adjust`; `entitlements.active`, `grants.*`, `creditLedger.*` |
 | `products` (+ `prices`, `features`) and `prices` | `create`, `retrieve`, `list`, `update`, `updateStatus`, `delete`, `usage`; `features.list`, `set`, `remove` |
 | `checkoutSessions` | `create`, `retrieve`, `list`, `update`, `expire`, `search` |
 | `paymentLinks` | `create`, `retrieve`, `list`, `update`, `archive`, `open`, `stats` |
@@ -63,6 +64,7 @@ Amounts are integers in minor units (`2500` is 25.00). Keys starting with `sk_te
 | `account` (+ `settings`, `activity`) | `retrieve`, `update`; `settings.retrieve`, `update`, `audit`; `activity.list`, `retrieve` |
 | `webhooks` (+ `deliveries`) | `list`, `create`, `retrieve`, `update`, `delete`, `secret`; `deliveries.list`, `retrieve` |
 | `reports` | `paymentsSummary`, `export` |
+| `search` | `query` |
 
 Incoming webhooks: `verifyWebhookSignature` and `constructWebhookEvent` check the `X-Hsrcpay-Signature` header, see
 [Webhooks](docs/webhooks.md).
@@ -74,10 +76,10 @@ Incoming webhooks: `verifyWebhookSignature` and `constructWebhookEvent` check th
 
 - [Getting started](docs/getting-started.md)
 - [Configuration](docs/configuration.md)
-- Payments: [Payments](docs/payments.md), [Transactions](docs/transactions.md), [Routing plans](docs/routing-plans.md), [Disputes](docs/disputes.md), [Payment methods](docs/payment-methods.md), [Payment providers](docs/payment-providers.md), [Payment provider configs](docs/payment-provider-configs.md)
+- Payments: [Payments](docs/payments.md), [Transactions](docs/transactions.md), [Routing plans](docs/routing-plans.md), [Routing policy](docs/routing-policy.md), [Disputes](docs/disputes.md), [Payment methods](docs/payment-methods.md), [Payment providers](docs/payment-providers.md), [Payment provider configs](docs/payment-provider-configs.md)
 - Commerce: [Customers](docs/customers.md), [Customer credits](docs/customer-credits.md), [Products and prices](docs/catalog.md), [Hosted checkout](docs/checkout.md), [Payment links](docs/payment-links.md)
 - Billing: [Subscriptions](docs/subscriptions.md), [Invoices](docs/invoices.md), [Entitlements](docs/entitlements.md), [Meters](docs/meters.md)
-- Account: [Account, settings and billing settings](docs/account.md), [Webhooks](docs/webhooks.md), [Reports](docs/reports.md)
+- Account: [Account, settings and billing settings](docs/account.md), [Webhooks](docs/webhooks.md), [Reports](docs/reports.md), [Search](docs/search.md)
 - [Publishable keys and browsers](docs/public-client.md)
 - [Where `account_id` is needed](docs/account-id.md)
 - [Errors](docs/errors.md)

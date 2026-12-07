@@ -16,7 +16,10 @@ export class BillingSettingsResource extends Resource {
     return this.http.data({ method: "GET", path: "/v1/billing/settings", query, ...options }, BillingSettingsSchema);
   }
 
-  /** Partial update; returns the full settings after the change. */
+  /**
+   * Partial update; returns the full settings after the change. Omitted sections are kept, but the API resets the
+   * fields left out of a sent section to their defaults, so send each changed section in full.
+   */
   update(params: UpdateBillingSettingsParams, options: MutationOptions = {}): Promise<BillingSettings> {
     const { account_id, ...body } = this.input(UpdateBillingSettingsParamsSchema, params, "billingSettings.update params");
     return this.http.data(

@@ -3,6 +3,7 @@
  * (hsrcpay monorepo, packages/core/payments/src/**\/infrastructure/in/http). Every request the SDK
  * emits is parsed against these, and every sample response is parsed against the DTO schemas, so a
  * contract drift on either side fails the suite. Update this file together with the backend.
+ * Routing policy, transactions, routing plans and available methods are in backend-schemas.payments.ts.
  */
 import z from "zod";
 
@@ -13,6 +14,7 @@ export const BACKEND_ENUMS = {
     "REQUIRES_PAYMENT_METHOD",
     "REQUIRES_ACTION",
     "PROCESSING",
+    "REQUIRES_REVIEW",
     "SUCCEEDED",
     "AUTHORIZED",
     "CANCELED",
@@ -31,35 +33,83 @@ export const BACKEND_ENUMS = {
     "REFUNDED",
     "EXPIRED",
     "DECLINED",
+    "PROCESSING",
+    "UNDERPAID",
+    "OVERPAID",
   ],
   refundReason: ["DEFAULT", "CUSTOMER_REQUEST", "RESTOCK", "FRAUD", "OTHER"],
   chargeAttemptReason: ["INITIAL", "ROUTING_NEXT_CANDIDATE", "THREE_DS_VERIFIED_NON_SECURE_FALLBACK", "CLIENT_RETRY"],
-  routingOrigin: ["MERCHANT_DIRECT", "AUTOPILOT", "ROUTING_COPILOT"],
+  /** payments/domain/enums.ts `RoutingPlanOrigin`. */
+  routingOrigin: ["AUTOPILOT", "POLICY", "PINNED"],
+  /** provider-specs `CUSTOMER_ACTIONS`. */
+  customerAction: ["none", "three_ds", "redirect", "qr", "push_transfer"],
+  /** provider-specs `METHOD_KINDS`. */
+  methodKind: ["card", "wallet", "bank_debit", "bank_transfer", "crypto"],
+  /** provider-specs `WALLET_BRANDS`. */
+  walletBrand: ["cash_app_pay", "papara", "paypal"],
+  capture: ["automatic", "manual"],
+  cardAuthentication: ["required", "automatic", "off"],
+  reuse: ["customer_initiated", "merchant_initiated"],
+  channel: ["web", "mobile_app"],
 } as const;
 
 const currency = z.enum(BACKEND_ENUMS.currency);
 const instant = z.string();
+/** provider-specs `nonEmpty`. */
+const nonEmpty = <T extends z.ZodType>(item: T) => z.tuple([item], item);
 
 /* ---------- requests ---------- */
 
+/** payments/domain/payment-preferences.ts */
+export const PaymentPreferencesSchema = z.strictObject({
+  methodKinds: nonEmpty(z.enum(BACKEND_ENUMS.methodKind)).optional(),
+  capture: z.enum(BACKEND_ENUMS.capture).default("automatic"),
+  card: z
+    .strictObject({ authentication: z.enum(BACKEND_ENUMS.cardAuthentication).default("automatic") })
+    .default({ authentication: "automatic" }),
+  reuse: z.enum(BACKEND_ENUMS.reuse).optional(),
+  channel: z.enum(BACKEND_ENUMS.channel).optional(),
+  configIds: nonEmpty(z.string().min(1)).optional(),
+});
+
+export const PaymentPreferencesOverrideSchema = z.strictObject({
+  methodKinds: nonEmpty(z.enum(BACKEND_ENUMS.methodKind)).optional(),
+  capture: z.enum(BACKEND_ENUMS.capture).optional(),
+  card: z.strictObject({ authentication: z.enum(BACKEND_ENUMS.cardAuthentication) }).optional(),
+  reuse: z.enum(BACKEND_ENUMS.reuse).optional(),
+  channel: z.enum(BACKEND_ENUMS.channel).optional(),
+  configIds: nonEmpty(z.string().min(1)).optional(),
+});
+
+/** schemas/payment/payment-method.schema.ts */
 export const CardSchema = z.object({ name: z.string(), pan: z.string(), month: z.string(), year: z.string(), cvv: z.string() });
 
-export const PaymentMethodSchema = z.xor([
-  z.object({ type: z.literal("card"), data: z.xor([CardSchema]), save: z.boolean().optional() }),
-  z.object({ id: z.string() }),
-]);
+export const WalletInputSchema = z.object({
+  brand: z.enum(BACKEND_ENUMS.walletBrand),
+  handle: z.string().max(254).optional(),
+  cashtag: z.string().max(21).optional(),
+});
 
-const providerValue = z.union([z.string().min(1), z.array(z.string().min(1)).min(2)]);
+export const CryptoInputSchema = z.object({
+  asset: z.string().min(1).max(32),
+  network: z.string().min(1).max(32),
+  payer_address: z.string().max(128).optional(),
+  refund_address: z.string().max(128).optional(),
+});
 
-export const RoutingStrategySchema = z.xor([
-  z.object({ payment_provider_config_id: providerValue }),
-  z.object({ provider_identifier: providerValue }),
-]);
+export const PaymentMethodObjectSchema = z.object({
+  type: z.enum(["card", "wallet", "crypto"]),
+  data: z.xor([CardSchema, WalletInputSchema, CryptoInputSchema]),
+  save: z.boolean().optional(),
+});
+
+export const HostedCardPaymentMethodSchema = z.strictObject({ type: z.literal("card"), hosted: z.literal(true) });
+
+export const PaymentMethodSchema = z.xor([PaymentMethodObjectSchema, HostedCardPaymentMethodSchema, z.object({ id: z.string() })]);
 
 export const PaymentCreateBodySchema = z
   .object({
-    auto_capture: z.boolean().default(true),
-    secure_mode: z.xor([z.literal("auto"), z.boolean()]).default("auto"),
+    preferences: PaymentPreferencesSchema.optional(),
     amount: z.coerce.number().int().positive().nonnegative().min(10).optional(),
     installments: z.number().int().min(1).nonnegative().positive().max(64).optional(),
     currency: currency.optional(),
@@ -74,14 +124,16 @@ export const PaymentCreateBodySchema = z
       .optional(),
   })
   .superRefine((c, ctx) => {
-    if (!c.auto_capture && (c?.installments || 0) > 0) ctx.addIssue({ code: "custom", message: "Auto capture must be enabled for installment payments" });
+    if (c.preferences?.capture === "manual" && (c?.installments || 0) > 0) {
+      ctx.addIssue({ code: "custom", message: "Capture must be automatic for installment payments" });
+    }
   });
 
 export const PaymentCreateQuerySchema = z.object({ account_id: z.string().optional() });
 
 export const PaymentConfirmBodySchema = z.object({
   payment_method: PaymentMethodSchema,
-  routing_strategy: RoutingStrategySchema.optional(),
+  preferences: PaymentPreferencesOverrideSchema.optional(),
   payer_identity: z
     .object({
       ip_address: z.string().nullable().default(null),
@@ -98,6 +150,10 @@ export const PaymentRefundBodySchema = z
     reason: z.enum(BACKEND_ENUMS.refundReason).optional(),
     reason_other: z.string().optional(),
     metadata: z.record(z.string(), z.unknown()).optional(),
+    destination: z
+      .object({ address: z.string(), network: z.string(), asset: z.string().optional(), memo: z.string().optional() })
+      .optional(),
+    overpay_return: z.boolean().optional(),
   })
   .default({});
 
@@ -126,6 +182,14 @@ export const PaymentTimelineQuerySchema = z.object({
   starting_after: z.string().optional(),
 });
 
+export const ChargeListQuerySchema = z.object({
+  account_id: z.string().optional(),
+  page: z.coerce.number().positive().optional(),
+  limit: z.coerce.number().positive().optional(),
+});
+
+export const ChargeGetQuerySchema = z.object({ include_attempt_details: z.coerce.boolean().optional() });
+
 export const RefundListQuerySchema = z.object({
   account_id: z.string().optional(),
   page: z.coerce.number().positive().optional(),
@@ -140,12 +204,22 @@ export const ChargeAttemptDtoSchema = z.object({
   charge_id: z.string(),
   attempt_no: z.number().nullable(),
   attempt_reason: z.enum(BACKEND_ENUMS.chargeAttemptReason),
-  secure_mode: z.boolean(),
+  customer_action: z.enum(BACKEND_ENUMS.customerAction),
   three_ds_status: z.string().nullable(),
   decline_class: z.string().nullable(),
   decline_code: z.string().nullable(),
   provider_decline_code: z.string().nullable(),
   retryable: z.boolean(),
+});
+
+export const ChargeCryptoQuoteDtoSchema = z.object({
+  asset: z.string(),
+  network: z.string(),
+  asset_amount: z.string(),
+  rate: z.string(),
+  expires_at: instant,
+  provider_quote_id: z.string().nullable(),
+  received_amount: z.string().nullable(),
 });
 
 export const ChargeDtoSchema = z.looseObject({
@@ -175,12 +249,16 @@ export const ChargeDtoSchema = z.looseObject({
   attempt_no: z.number().nullable(),
   previous_charge_id: z.string().nullable().optional(),
   attempt_reason: z.enum(BACKEND_ENUMS.chargeAttemptReason).optional(),
-  secure_mode: z.boolean().optional(),
   decline_class: z.string().nullable().optional(),
-  payment_provider_id: z.string().nullable(),
-  payment_provider_method_id: z.string().nullable(),
-  payment_provider_config_snapshot: z.record(z.string(), z.unknown()).nullable(),
-  payment_provider_config_id: z.string().nullable().optional(),
+  provider_identifier: z.string(),
+  payment_provider_config_id: z.string(),
+  method_key: z.string(),
+  operation: z.enum(["sale", "authorize"]),
+  capture_mode: z.enum(["native", "emulated", "none"]),
+  customer_action: z.enum(BACKEND_ENUMS.customerAction),
+  definition_hash: z.string(),
+  execution: z.record(z.string(), z.unknown()),
+  quote: ChargeCryptoQuoteDtoSchema.nullable(),
   created_at: instant,
   updated_at: instant,
   completed_at: instant.nullable().optional(),
@@ -204,13 +282,27 @@ export const RoutingPlanCoreDtoSchema = z.looseObject({
   trace_id: z.string().nullable(),
   current_index: z.number(),
   routing_origin: z.enum(BACKEND_ENUMS.routingOrigin),
-  kind: z.string().optional(),
-  parent_routing_plan_id: z.string().nullable().optional(),
   candidates: z.unknown(),
   metadata: z.unknown(),
   created_at: instant,
   updated_at: instant,
 });
+
+/** dtos/next-action.dto.ts */
+export const PaymentNextActionDtoSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("three_ds_form"), url: z.string() }),
+  z.object({ type: z.literal("redirect"), url: z.string() }),
+  z.object({ type: z.literal("qr"), data: z.string(), expires_at: z.string().optional() }),
+  z.object({
+    type: z.literal("push_transfer"),
+    address: z.string(),
+    asset: z.string(),
+    network: z.string(),
+    amount: z.string(),
+    expires_at: z.string(),
+    memo: z.string().optional(),
+  }),
+]);
 
 export const PaymentDtoSchema = z.looseObject({
   object: z.literal("payment"),
@@ -227,6 +319,8 @@ export const PaymentDtoSchema = z.looseObject({
   updated_at: instant,
   checkout_session_id: z.string().nullable(),
   installments: z.number().nullable(),
+  preferences: z.record(z.string(), z.unknown()),
+  next_action: PaymentNextActionDtoSchema.nullable(),
   routing_origin: z.enum(BACKEND_ENUMS.routingOrigin).nullable().optional(),
   charges: z.array(ChargeDtoSchema).optional(),
   latest_attempt: ChargeAttemptDtoSchema.nullable().optional(),
@@ -245,6 +339,13 @@ export const RefundDtoSchema = z.looseObject({
   metadata: z.unknown(),
   amount: z.number(),
   currency,
+  destination: z
+    .object({ address: z.string(), network: z.string(), asset: z.string().optional(), memo: z.string().optional() })
+    .nullable(),
+  asset_amount: z.string().nullable(),
+  rate: z.string().nullable(),
+  provider_quote_id: z.string().nullable(),
+  overpay_return: z.boolean(),
   created_at: instant,
   updated_at: instant,
 });

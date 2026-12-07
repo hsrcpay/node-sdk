@@ -26,8 +26,11 @@ const apiCalls = await hsrcpay.meters.create({
 });
 ```
 
-- `event_name` is unique per account and uses lowercase letters, digits, `_`, `.` or `-`. `event_name`, `aggregation`,
-  `value_key` and `customer_key` are fixed after creation. `value_key` defaults to `value`, `customer_key` to `customer_id`.
+- `event_name` is unique per account and uses lowercase letters, digits, `_`, `.` or `-`; a taken one answers 409
+  `event_name_taken`. `value_key` defaults to `value`, `customer_key` to `customer_id`.
+- `update` changes `display_name` or `status`. `event_name`, `aggregation`, `value_key` and `customer_key` are fixed
+  after creation: sending the stored value does nothing, a different value answers 400 `immutable_field` with the field
+  in `error.details.field`.
 - `aggregation` is `sum`, `count`, `last` or `max`.
 - `deactivate` stops the meter from accepting events. Meters are never deleted; `reactivate` lets them accept events again.
 - `eventSummaries` returns the usage of one customer per UTC hour or UTC day (`value_grouping_window`, default `day`).

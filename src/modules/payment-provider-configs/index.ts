@@ -1,6 +1,2 @@
 export * from "./schemas";
-export {
-  PaymentProviderConfigsResource,
-  PaymentProviderConfigFeesResource,
-  PaymentProviderConfigRulesResource,
-} from "./resource";
+export { PaymentProviderConfigsResource, PaymentProviderConfigFeeRulesResource } from "./resource";

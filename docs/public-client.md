@@ -26,7 +26,7 @@ The API caps a publishable key to two things, whatever permissions its row holds
 - **Checkout sessions:** read and update (by token).
 
 That is exactly what `HsrcpayPublicClient` exposes: `checkoutSessions.retrieveByToken`, `updateAmount`, `prepare` and
-`payments.retrieve`, `confirm`, `timeline`. Reading products, prices or customers, creating payments, capturing,
+`payments.retrieve`, `confirm`, `timeline`, `methods`. Reading products, prices or customers, creating payments, capturing,
 cancelling and refunding all need a secret key on your server (the API answers 403 to a publishable key). The
 merchant can also switch the payment timeline off for API keys.
 

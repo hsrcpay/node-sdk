@@ -1,6 +1,6 @@
 /** Every request the SDK emits must be accepted by the backend schemas (copied in backend-schemas.ts). */
 import { describe, expect, test } from "bun:test";
-import { HsrcpayClient } from "../../src";
+import { HsrcpayClient, type CreatePaymentParams } from "../../src";
 import { card, confirmData, payment, refund } from "../fixtures";
 import { mockFetch, ok, page, queryOf } from "../helpers";
 import {
@@ -21,22 +21,26 @@ const setup = (reply = ok(payment())) => {
   return { client, calls: mock.calls };
 };
 
-const createCases = [
+const createCases: CreatePaymentParams[] = [
   {},
   { amount: 10 },
   { amount: 2500, currency: "TRY" },
   { amount: 2500, currency: "USD", customer_id: "cus_1" },
   { price_id: "price_1" },
   { product_id: "prod_1", price_id: "price_1", currency: "EUR" },
-  { amount: 5000, auto_capture: false },
-  { amount: 5000, auto_capture: true, installments: 3 },
-  { amount: 5000, secure_mode: "auto" },
-  { amount: 5000, secure_mode: true },
-  { amount: 5000, secure_mode: false },
+  { amount: 5000, preferences: {} },
+  { amount: 5000, preferences: { capture: "manual" } },
+  { amount: 5000, preferences: { capture: "automatic" }, installments: 3 },
+  { amount: 5000, preferences: { card: {} } },
+  { amount: 5000, preferences: { card: { authentication: "required" } } },
+  { amount: 5000, preferences: { card: { authentication: "off" } }, installments: 2 },
+  { amount: 5000, preferences: { methodKinds: ["card", "wallet", "bank_debit", "bank_transfer", "crypto"] } },
+  { amount: 5000, preferences: { reuse: "merchant_initiated", channel: "mobile_app" } },
+  { amount: 5000, preferences: { reuse: "customer_initiated", channel: "web", configIds: ["ppc_1", "ppc_2"] } },
   { amount: 5000, installments: 64 },
   { amount: 5000, metadata: { order_id: "o1", nested: { a: [1, 2] } } },
   { amount: 5000, account_id: "acc_1" },
-] as const;
+];
 
 describe("payments.create request contract", () => {
   test.each(createCases)("accepted by the backend: %j", async (params) => {
@@ -56,14 +60,21 @@ describe("payments.confirm request contract", () => {
     { type: "card" as const, data: card },
     { type: "card" as const, data: card, save: true },
     { type: "card" as const, data: card, save: false },
+    { type: "card" as const, hosted: true as const },
+    { type: "wallet" as const, data: { brand: "cash_app_pay" as const } },
+    { type: "wallet" as const, data: { brand: "papara" as const, handle: "1234567890" }, save: true },
+    { type: "wallet" as const, data: { brand: "paypal" as const, handle: "a@b.c", cashtag: "x".repeat(21) } },
+    { type: "crypto" as const, data: { asset: "usdc", network: "solana" } },
+    { type: "crypto" as const, data: { asset: "btc", network: "bitcoin", payer_address: "bc1", refund_address: "bc2" }, save: false },
     { id: "pm_1" },
   ];
-  const routing = [
+  const preferences = [
     undefined,
-    { provider_identifier: "iyzico" },
-    { provider_identifier: ["iyzico", "stripe"] },
-    { payment_provider_config_id: "ppc_1" },
-    { payment_provider_config_id: ["ppc_1", "ppc_2"] },
+    {},
+    { capture: "manual" as const },
+    { card: { authentication: "required" as const } },
+    { configIds: ["ppc_1"] },
+    { methodKinds: ["wallet" as const], channel: "web" as const, reuse: "customer_initiated" as const },
   ];
   const identities = [
     undefined,
@@ -73,11 +84,11 @@ describe("payments.confirm request contract", () => {
   ];
 
   for (const [mi, payment_method] of methods.entries()) {
-    for (const [ri, routing_strategy] of routing.entries()) {
+    for (const [pi, preference] of preferences.entries()) {
       for (const [ii, payer_identity] of identities.entries()) {
-        test(`method #${mi}, routing #${ri}, identity #${ii}`, async () => {
+        test(`method #${mi}, preferences #${pi}, identity #${ii}`, async () => {
           const { client, calls } = setup(ok(confirmData()));
-          await client.payments.confirm("pay_1", { payment_method, routing_strategy, payer_identity }, { idempotencyKey: "key-1" });
+          await client.payments.confirm("pay_1", { payment_method, preferences: preference, payer_identity }, { idempotencyKey: "key-1" });
           const call = calls[0]!;
           expect(PaymentConfirmBodySchema.safeParse(call.body).success).toBe(true);
           expect(ConfirmHeadersSchema.safeParse({ "idempotency-key": call.headers["Idempotency-Key"] }).success).toBe(true);
@@ -102,6 +113,9 @@ describe("payments.refund request contract", () => {
     { reason: "FRAUD" },
     { reason: "OTHER", reason_other: "damaged in transit" },
     { reason: "DEFAULT", metadata: { ticket: "T-1" } },
+    { destination: { address: "So1", network: "solana" } },
+    { destination: { address: "rXRP", network: "xrpl", asset: "xrp", memo: "123" }, overpay_return: true },
+    { overpay_return: false },
   ] as const;
 
   test.each(cases)("accepted by the backend: %j", async (params) => {
@@ -158,6 +172,8 @@ describe("routes and methods", () => {
     ["payments.cancel", (c) => c.payments.cancel("pay_1"), "POST", "/v1/payments/pay_1/cancel"],
     ["payments.refund", (c) => c.payments.refund("pay_1"), "POST", "/v1/payments/pay_1/refund"],
     ["payments.timeline", (c) => c.payments.timeline("pay_1"), "GET", "/v1/payments/pay_1/timeline"],
+    ["payments.accept", (c) => c.payments.accept("pay_1"), "POST", "/v1/payments/pay_1/accept"],
+    ["payments.methods", (c) => c.payments.methods("pay_1"), "GET", "/v1/payments/pay_1/methods"],
     ["charges.retrieve", (c) => c.charges.retrieve("ch_1"), "GET", "/v1/charges/ch_1"],
     ["charges.list", (c) => c.charges.list(), "GET", "/v1/charges"],
     ["refunds.retrieve", (c) => c.refunds.retrieve("ref_1"), "GET", "/v1/refunds/ref_1"],

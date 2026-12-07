@@ -1,6 +1,21 @@
 import { z } from "zod";
 import { IdSchema, InstantSchema, PageParamsSchema } from "../../core/schemas";
 
+/** Status of a delivery. `FAILED` is final: the retries are used up. */
+export const WebhookDeliveryStatus = {
+  PENDING: "PENDING",
+  PROCESSING: "PROCESSING",
+  SUCCEEDED: "SUCCEEDED",
+  FAILED: "FAILED",
+} as const;
+export const WebhookDeliveryStatusSchema = z.enum(WebhookDeliveryStatus);
+export type WebhookDeliveryStatus = z.infer<typeof WebhookDeliveryStatusSchema>;
+
+/** Status of one delivery attempt. */
+export const WebhookDeliveryAttemptStatus = { PENDING: "PENDING", SUCCEEDED: "SUCCEEDED", FAILED: "FAILED" } as const;
+export const WebhookDeliveryAttemptStatusSchema = z.enum(WebhookDeliveryAttemptStatus);
+export type WebhookDeliveryAttemptStatus = z.infer<typeof WebhookDeliveryAttemptStatusSchema>;
+
 /* ---------- endpoints ---------- */
 
 export const WebhookSchema = z.looseObject({
@@ -9,7 +24,10 @@ export const WebhookSchema = z.looseObject({
   account_id: z.string(),
   endpoint: z.string(),
   enabled_events: z.array(z.string()),
-  /** Signs every delivery (`X-Hsrcpay-Signature`). Treat it like a password. */
+  /**
+   * The signing secret, MASKED (first and last characters only). It cannot verify signatures: read the raw secret
+   * with `webhooks.secret(id)`.
+   */
   secret: z.string(),
   created_at: InstantSchema,
   updated_at: InstantSchema,
@@ -28,6 +46,7 @@ export const WebhookDeliveryAttemptSchema = z.looseObject({
   object: z.literal("webhook_delivery_attempt"),
   id: z.string(),
   delivery_id: z.string(),
+  /** A `WebhookDeliveryAttemptStatus` value. Typed as a string so a new status does not break parsing. */
   status: z.string(),
   response_code: z.number().nullable(),
   response_body: z.unknown(),
@@ -45,6 +64,7 @@ export const WebhookDeliverySchema = z.looseObject({
   webhook_id: z.string(),
   event_id: z.string().nullable(),
   event_type: z.string(),
+  /** A `WebhookDeliveryStatus` value. Typed as a string so a new status does not break parsing. */
   status: z.string(),
   attempts: z.number(),
   next_retry_at: InstantSchema.nullable(),
@@ -71,16 +91,12 @@ export const CreateWebhookParamsSchema = z.strictObject({
 });
 export type CreateWebhookParams = z.input<typeof CreateWebhookParamsSchema>;
 
-/** Setting `secret` rotates the signing secret; deliveries after the change use the new one. */
-export const UpdateWebhookParamsSchema = z
-  .strictObject({
-    endpoint: z.url().optional(),
-    enabled_events: z.array(z.string()).optional(),
-    secret: z.string().optional(),
-  })
-  .refine((value) => Object.values(value).some((field) => field !== undefined), {
-    message: "must contain at least one field to update",
-  });
+/** Partial update. Setting `secret` rotates the signing secret; deliveries after the change use the new one. */
+export const UpdateWebhookParamsSchema = z.strictObject({
+  endpoint: z.url().optional(),
+  enabled_events: z.array(z.string()).optional(),
+  secret: z.string().optional(),
+});
 export type UpdateWebhookParams = z.input<typeof UpdateWebhookParamsSchema>;
 
 export const ListWebhookDeliveriesParamsSchema = PageParamsSchema.extend({

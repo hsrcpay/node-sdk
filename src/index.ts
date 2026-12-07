@@ -43,6 +43,8 @@ export * from "./modules/products";
 export * from "./modules/refunds";
 export * from "./modules/reports";
 export * from "./modules/routing-plans";
+export * from "./modules/routing-policy";
+export * from "./modules/search";
 export * from "./modules/subscriptions";
 export * from "./modules/transactions";
 export * from "./modules/webhooks";

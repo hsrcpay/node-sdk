@@ -20,6 +20,8 @@ import { ProductsResource } from "./modules/products";
 import { RefundsResource } from "./modules/refunds";
 import { ReportsResource } from "./modules/reports";
 import { RoutingPlansResource } from "./modules/routing-plans";
+import { RoutingPolicyResource } from "./modules/routing-policy";
+import { SearchResource } from "./modules/search";
 import { SubscriptionsResource } from "./modules/subscriptions";
 import { TransactionsResource } from "./modules/transactions";
 import { WebhooksResource } from "./modules/webhooks";
@@ -40,6 +42,7 @@ export class HsrcpayClient {
   readonly disputes: DisputesResource;
   readonly transactions: TransactionsResource;
   readonly routingPlans: RoutingPlansResource;
+  readonly routingPolicy: RoutingPolicyResource;
   readonly paymentMethods: PaymentMethodsResource;
   readonly paymentProviders: PaymentProvidersResource;
   readonly paymentProviderConfigs: PaymentProviderConfigsResource;
@@ -61,6 +64,7 @@ export class HsrcpayClient {
   readonly account: AccountResource;
   readonly webhooks: WebhooksResource;
   readonly reports: ReportsResource;
+  readonly search: SearchResource;
 
   constructor(options: HsrcpayClientOptions) {
     assertServerEnvironment(options.dangerouslyAllowBrowser);
@@ -71,6 +75,7 @@ export class HsrcpayClient {
     this.disputes = new DisputesResource(http);
     this.transactions = new TransactionsResource(http);
     this.routingPlans = new RoutingPlansResource(http);
+    this.routingPolicy = new RoutingPolicyResource(http);
     this.paymentMethods = new PaymentMethodsResource(http);
     this.paymentProviders = new PaymentProvidersResource(http);
     this.paymentProviderConfigs = new PaymentProviderConfigsResource(http);
@@ -89,5 +94,6 @@ export class HsrcpayClient {
     this.account = new AccountResource(http);
     this.webhooks = new WebhooksResource(http);
     this.reports = new ReportsResource(http);
+    this.search = new SearchResource(http);
   }
 }

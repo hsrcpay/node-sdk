@@ -1,6 +1,7 @@
 import { Resource } from "../../core/resource";
 import type { MutationOptions, Page, RequestOptions } from "../../core/schemas";
 import {
+  AvailablePaymentMethodsSchema,
   ConfirmPaymentParamsSchema,
   ConfirmedPaymentSchema,
   CreatePaymentParamsSchema,
@@ -10,6 +11,7 @@ import {
   PaymentTimelineSchema,
   RefundPaymentParamsSchema,
   RetrievePaymentParamsSchema,
+  type AvailablePaymentMethods,
   type ConfirmPaymentParams,
   type ConfirmedPayment,
   type CreatePaymentParams,
@@ -41,7 +43,10 @@ export class PaymentsResource extends Resource {
   confirm(paymentId: string, params: ConfirmPaymentParams, options: MutationOptions = {}): Promise<ConfirmedPayment> {
     const id = this.id(paymentId, "paymentId");
     const body = this.input(ConfirmPaymentParamsSchema, params, "payments.confirm params");
-    return this.http.data({ method: "POST", path: `/v1/payments/${id}/confirm`, body, ...options }, ConfirmedPaymentSchema);
+    return this.http.data(
+      { method: "POST", path: `/v1/payments/${id}/confirm`, body, honorsIdempotencyKey: true, ...options },
+      ConfirmedPaymentSchema,
+    );
   }
 
   /** Captures an authorized payment in full. */
@@ -54,11 +59,28 @@ export class PaymentsResource extends Resource {
     return this.http.data({ method: "POST", path: `/v1/payments/${this.id(paymentId, "paymentId")}/cancel`, ...options }, PaymentSchema);
   }
 
-  /** Refunds a succeeded payment in full. */
+  /**
+   * Refunds a succeeded payment in full. On a crypto payment in `REQUIRES_REVIEW` it returns everything received and
+   * cancels the payment; crypto refunds take a `destination`.
+   */
   refund(paymentId: string, params: RefundPaymentParams = {}, options: MutationOptions = {}): Promise<Payment> {
     const id = this.id(paymentId, "paymentId");
     const body = this.input(RefundPaymentParamsSchema, params, "payments.refund params");
     return this.http.data({ method: "POST", path: `/v1/payments/${id}/refund`, body, ...options }, PaymentSchema);
+  }
+
+  /**
+   * Accepts the received funds of a crypto payment in `REQUIRES_REVIEW` (underpaid or overpaid outside the quote
+   * tolerance); the payment succeeds. Return an overpaid part with `refund({ overpay_return: true, destination })`.
+   */
+  accept(paymentId: string, options: MutationOptions = {}): Promise<Payment> {
+    return this.http.data({ method: "POST", path: `/v1/payments/${this.id(paymentId, "paymentId")}/accept`, ...options }, PaymentSchema);
+  }
+
+  /** The methods this payment can be paid with, once per method key. */
+  methods(paymentId: string, options: RequestOptions = {}): Promise<AvailablePaymentMethods> {
+    const path = `/v1/payments/${this.id(paymentId, "paymentId")}/methods`;
+    return this.http.data({ method: "GET", path, ...options }, AvailablePaymentMethodsSchema);
   }
 
   timeline(paymentId: string, params: PaymentTimelineParams = {}, options: RequestOptions = {}): Promise<PaymentTimeline> {

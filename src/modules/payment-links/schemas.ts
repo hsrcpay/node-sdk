@@ -33,7 +33,7 @@ export type PaymentLinkCustomFieldType = z.infer<typeof PaymentLinkCustomFieldTy
 
 /* ---------- responses ---------- */
 
-export const PaymentLinkLineItemSchema = z.object({
+export const PaymentLinkLineItemSchema = z.looseObject({
   object: z.literal("payment_link_line_item"),
   id: z.string(),
   payment_link_id: z.string(),
@@ -50,7 +50,7 @@ export const PaymentLinkLineItemSchema = z.object({
 });
 export type PaymentLinkLineItem = z.infer<typeof PaymentLinkLineItemSchema>;
 
-export const PaymentLinkCustomFieldSchema = z.object({
+export const PaymentLinkCustomFieldSchema = z.looseObject({
   object: z.literal("payment_link_custom_field"),
   id: z.string(),
   payment_link_id: z.string(),

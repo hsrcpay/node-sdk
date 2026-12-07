@@ -5,19 +5,23 @@ callers that can act on several accounts. When you do pass it, it travels in one
 
 | Where | Calls |
 |---|---|
-| **Query** | `payments.create`, `payments.list`, `payments.retrieve`, `charges.list`, `refunds.list`, `customers.create`, `customers.list`, `products.list`, `prices.list`, `checkoutSessions.create`, `checkoutSessions.list`, `checkoutSessions.search`, `subscriptions.create`, `subscriptions.list`, `invoices.create`, `invoices.list`, `paymentMethods.list`, `paymentProviderConfigs.list`, `paymentProviderConfigs.create`, `routingPlans.list`, `paymentLinks.create`, `paymentLinks.list`, `webhooks.list`, `webhooks.create`, `webhooks.deliveries.list`, `billingSettings.retrieve`, `billingSettings.update`, `reports.paymentsSummary`, `reports.export`, `entitlements.check`, `meterEvents.ingest`, and **every** call of `disputes.*`, `features.*`, `meters.*`, `products.features.*` and `customers.entitlements.*` |
-| **Request body** | `products.create` only |
+| **Query** | `payments.create`, `payments.list`, `payments.retrieve`, `charges.list`, `refunds.list`, `customers.create`, `customers.list`, `products.list`, `prices.list`, `checkoutSessions.create`, `checkoutSessions.list`, `checkoutSessions.search`, `subscriptions.create`, `subscriptions.list`, `invoices.create`, `invoices.list`, `paymentMethods.list`, `paymentProviders.list`, `paymentProviders.retrieve`, `paymentProviderConfigs.list`, `paymentProviderConfigs.create`, `paymentProviderConfigs.routing`, `search.query`, `routingPlans.list`, `paymentLinks.create`, `paymentLinks.list`, `webhooks.list`, `webhooks.create`, `webhooks.deliveries.list`, `billingSettings.retrieve`, `billingSettings.update`, `reports.paymentsSummary`, `reports.export`, `entitlements.check`, `meterEvents.ingest`, and **every** call of `disputes.*`, `features.*`, `meters.*`, `products.features.*` and `customers.entitlements.*` |
+| **Request body** | `products.create`, `paymentMethods.create` |
 | **Path** | every `account.*` call (`account.retrieve(accountId)`, `account.settings.*`, `account.activity.*`) |
-| **Nowhere** | everything else that takes a resource id: `retrieve`, `update`, `delete`, `confirm`, `capture`, `cancel`, `refund`, `timeline`, address calls, `products.prices.*`, `checkoutSessions.retrieve/update/expire`, `subscriptions.retrieve/update/cancel/resume/changes.*`, `invoices.retrieve/update/delete/finalize/markPaid/markUncollectible/void/lines.*`, `customers.credits.*`, `paymentMethods.retrieve/delete/attach/detach`, `paymentProviderConfigs.retrieve/update/delete/fees.*/rules.*`, `paymentLinks.retrieve/update/archive/open/stats`, `webhooks.retrieve/update/delete/secret`, `webhooks.deliveries.retrieve`, `transactions.retrieve`, `routingPlans.retrieve`, every `paymentProviders.*` call, and the whole publishable-key client |
+| **Query** (routing policy) | **every** call of `routingPolicy.*`, including `versions.retrieve` |
+| **Nowhere** (payments) | `payments.accept`, `payments.methods` |
+| **Nowhere** | everything else that takes a resource id: `retrieve`, `update`, `delete`, `confirm`, `capture`, `cancel`, `refund`, `timeline`, address calls, `products.prices.*`, `checkoutSessions.retrieve/update/expire`, `subscriptions.retrieve/update/cancel/resume/changes.*`, `invoices.retrieve/update/delete/finalize/markPaid/markUncollectible/void/lines.*`, `customers.credits.*`, `paymentMethods.retrieve/delete/attach/detach`, `paymentProviderConfigs.retrieve/update/delete/feeRules.*`, `paymentLinks.retrieve/update/archive/open/stats`, `webhooks.retrieve/update/delete/secret`, `webhooks.deliveries.retrieve`, `transactions.retrieve`, `routingPlans.retrieve`, and the whole publishable-key client |
 
 For calls in the last row the id already identifies the account, so the SDK has no `account_id` parameter and the
 strict parameter objects reject it. Disputes, features, meters, product features and customer entitlements are the
-exception among id-based calls: the API accepts an optional `account_id` query on all of them. The payment provider
-registry is global, so `paymentProviders.*` never takes one.
+exception among id-based calls: the API accepts an optional `account_id` query on all of them. On
+`paymentProviders.*` the catalog is global and `account_id` only picks its mode (a test account is sandbox), like
+`sandbox_mode`.
 
-Two calls require it:
+Three calls require it:
 
 - `checkoutSessions.search`: the API scopes the search to one account and requires both `q` and `account_id`.
 - `paymentProviderConfigs.create`: the API answers 400 without it, even with an API key.
+- `search.query`: the API scopes the search to one account.
 
 If neither the key nor the call identifies an account, the API answers `400 Account ID is required`.

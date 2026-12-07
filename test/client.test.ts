@@ -58,6 +58,7 @@ describe("HsrcpayClient construction", () => {
       "disputes",
       "transactions",
       "routingPlans",
+      "routingPolicy",
       "paymentMethods",
       "paymentProviders",
       "paymentProviderConfigs",
@@ -76,6 +77,7 @@ describe("HsrcpayClient construction", () => {
       "account",
       "webhooks",
       "reports",
+      "search",
     ] as const;
     for (const name of names) expect(c[name]).toBeDefined();
     expect(c.customers.addresses).toBeDefined();
@@ -86,9 +88,8 @@ describe("HsrcpayClient construction", () => {
     expect(c.products.features).toBeDefined();
     expect(c.subscriptions.changes).toBeDefined();
     expect(c.invoices.lines).toBeDefined();
-    expect(c.paymentProviders.methods).toBeDefined();
-    expect(c.paymentProviderConfigs.fees).toBeDefined();
-    expect(c.paymentProviderConfigs.rules).toBeDefined();
+    expect(c.routingPolicy.versions).toBeDefined();
+    expect(c.paymentProviderConfigs.feeRules).toBeDefined();
     expect(c.account.settings).toBeDefined();
     expect(c.account.activity).toBeDefined();
     expect(c.webhooks.deliveries).toBeDefined();

@@ -1,21 +1,29 @@
 /** Backend-shaped replies must satisfy both the backend DTO schemas and the SDK schemas (and vice versa). */
 import { describe, expect, test } from "bun:test";
 import {
+  CardAuthentication,
   ChargeAttemptReason,
+  ChargeCustomerAction,
   ChargeSchema,
   ChargeStatus,
   ConfirmedPaymentSchema,
   Currency,
   HsrcpayClient,
   HsrcpayResponseError,
+  PaymentCapture,
+  PaymentChannel,
+  PaymentReuse,
   PaymentSchema,
   PaymentStatus,
   PaymentTimelineSchema,
+  PreferredMethodKind,
   RefundReason,
   RefundSchema,
   RoutingOrigin,
+  WalletInputBrand,
 } from "../../src";
 import { attempt, charge, confirmData, payment, refund, timelineEntry } from "../fixtures";
+import { routingPlan } from "../fixtures.payments";
 import { fail, mockFetch, ok, page } from "../helpers";
 import {
   BACKEND_ENUMS,
@@ -46,30 +54,26 @@ describe("enum parity with the backend", () => {
     expect(Object.values(sdk).sort()).toEqual([...backend].sort());
     expect(Object.keys(sdk).sort()).toEqual(Object.values(sdk).sort());
   });
+
+  test.each([
+    ["ChargeCustomerAction", ChargeCustomerAction, BACKEND_ENUMS.customerAction],
+    ["PreferredMethodKind", PreferredMethodKind, BACKEND_ENUMS.methodKind],
+    ["WalletInputBrand", WalletInputBrand, BACKEND_ENUMS.walletBrand],
+    ["PaymentCapture", PaymentCapture, BACKEND_ENUMS.capture],
+    ["CardAuthentication", CardAuthentication, BACKEND_ENUMS.cardAuthentication],
+    ["PaymentReuse", PaymentReuse, BACKEND_ENUMS.reuse],
+    ["PaymentChannel", PaymentChannel, BACKEND_ENUMS.channel],
+  ] as const)("%s has exactly the backend values", (_name, sdk, backend) => {
+    expect(Object.values(sdk).sort()).toEqual([...backend].sort());
+  });
 });
 
 describe("expanded payment relations", () => {
   test("charges, routing plans, customer and events parse on both sides", () => {
-    const routingPlan = {
-      object: "routing_plan",
-      id: "rp_1",
-      account_id: "acc_1",
-      payment_id: "pay_1",
-      request_id: null,
-      trace_id: null,
-      current_index: 0,
-      routing_origin: "AUTOPILOT",
-      kind: "confirm",
-      parent_routing_plan_id: null,
-      candidates: [{ payment_provider_config_id: "ppc_1" }],
-      metadata: {},
-      created_at: "2026-01-01T00:00:00.000Z",
-      updated_at: "2026-01-01T00:00:00.000Z",
-    };
     const sample = payment({
       routing_origin: "AUTOPILOT",
       charges: [charge({ attempt: attempt(), attempt_details: { authorizations: [], captures: [], three_ds_challenges: [] } })],
-      routing_plans: [routingPlan],
+      routing_plans: [routingPlan()],
       customer: { id: "cus_1" },
       events: [{ id: "evt_1" }],
     });

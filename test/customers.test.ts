@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { HsrcpayApiError, HsrcpayClient, HsrcpayValidationError } from "../src";
+import { HsrcpayApiError, HsrcpayClient, HsrcpayResponseError, HsrcpayValidationError } from "../src";
+import { allPaymentMethodKinds, cardPaymentMethod, cryptoPaymentMethod, walletPaymentMethod } from "./fixtures.customers";
 import { address, customer } from "./fixtures.more";
 import { mockFetch, ok, page, queryOf } from "./helpers";
 
@@ -54,7 +55,7 @@ describe("customers.create", () => {
     [{ name: "A", email: "nope" }, "email"],
     [{ name: "A", external_reference: "" }, "external_reference"],
     [{ name: "A", addresses: [{ type: "HOME", country: "TR" }] }, "addresses"],
-    [{ name: "A", addresses: [{ type: "BILLING", country: "" }] }, "addresses"],
+    [{ name: "A", addresses: [{ type: "BILLING" }] }, "addresses"],
     [{ name: "A", surprise: 1 }, "surprise"],
     [{ name: "A", data: { x: 1 } }, "data"],
   ])("rejects %j", (params, fragment) => {
@@ -89,6 +90,12 @@ describe("customers.retrieve, list, update, delete", () => {
   test("update validates the email", () => {
     const { client } = setup(ok(customer()));
     invalid(() => client.customers.update("cus_1", { email: "x" }), "email");
+  });
+
+  test.each(["address", "city", "state", "zip"])("update rejects the flat %s field the API ignores", (field) => {
+    const { client, calls } = setup(ok(customer()));
+    invalid(() => client.customers.update("cus_1", { [field]: "x" } as never), field);
+    expect(calls).toHaveLength(0);
   });
 
   test("delete resolves to undefined", async () => {
@@ -161,5 +168,137 @@ describe("customers.addresses", () => {
     invalid(() => client.customers.addresses.update("c", " ", {}), "addressId");
     invalid(() => client.customers.addresses.markPrimary("c", ""), "addressId");
     invalid(() => client.customers.addresses.delete("", "a"), "customerId");
+  });
+});
+
+/** Client that parses every reply, so a stale response schema fails the test. */
+const strict = (...replies: Parameters<typeof mockFetch>) => {
+  const mock = mockFetch(...replies);
+  return {
+    client: new HsrcpayClient({ apiKey: "sk_test_k", baseUrl: "http://api.test", fetch: mock.fetch, retryDelayMs: 1, validateResponses: true }),
+    calls: mock.calls,
+  };
+};
+
+describe("paymentMethods responses", () => {
+  test.each(allPaymentMethodKinds().map((method) => [method.kind, method.method_key, method] as const))(
+    "%s method %s parses",
+    async (_kind, _key, method) => {
+      const { client } = strict(ok(method));
+      const result = await client.paymentMethods.retrieve("pm_1");
+      expect(result.method_key).toBe(method.method_key);
+      expect(result.details).toEqual(method.details as never);
+    },
+  );
+
+  test("list parses every kind", async () => {
+    const { client } = strict(page(allPaymentMethodKinds()));
+    const result = await client.paymentMethods.list();
+    expect(result.data.map((method) => method.kind)).toEqual(["card", "card", "wallet", "crypto", "bank_debit", "bank_transfer"]);
+  });
+
+  test("a card brand outside the networks is drift", async () => {
+    const { client } = strict(ok(cardPaymentMethod({ details: { ...cardPaymentMethod().details, brand: "VISA", acceptance_networks: ["VISA"] } })));
+    await expect(client.paymentMethods.retrieve("pm_1")).rejects.toBeInstanceOf(HsrcpayResponseError);
+  });
+
+  test("an unknown kind is drift", async () => {
+    const { client } = strict(ok(cardPaymentMethod({ kind: "bnpl" })));
+    await expect(client.paymentMethods.retrieve("pm_1")).rejects.toBeInstanceOf(HsrcpayResponseError);
+  });
+
+  test("attach and detach parse the new shape", async () => {
+    const { client } = strict(ok(walletPaymentMethod({ customer_id: "cus_2" })), ok(walletPaymentMethod({ customer_id: null })));
+    expect((await client.paymentMethods.attach("pm_wallet", { customer_id: "cus_2" })).customer_id).toBe("cus_2");
+    expect((await client.paymentMethods.detach("pm_wallet")).customer_id).toBeNull();
+  });
+});
+
+describe("paymentMethods.create", () => {
+  test("a wallet keeps account_id in the body", async () => {
+    const { client, calls } = strict(ok(walletPaymentMethod()));
+    const result = await client.paymentMethods.create({
+      kind: "wallet",
+      brand: "cash_app_pay",
+      cashtag: "$ada",
+      account_id: "acc_1",
+      customer_id: "cus_1",
+      metadata: { source: "app" },
+    });
+    expect(result.kind).toBe("wallet");
+    expect(calls[0]?.method).toBe("POST");
+    expect(calls[0]?.url).toBe("http://api.test/v1/payment-methods");
+    expect(calls[0]?.body).toEqual({
+      kind: "wallet",
+      brand: "cash_app_pay",
+      cashtag: "$ada",
+      account_id: "acc_1",
+      customer_id: "cus_1",
+      metadata: { source: "app" },
+    });
+  });
+
+  test("a crypto method with addresses", async () => {
+    const { client, calls } = strict(ok(cryptoPaymentMethod()));
+    const result = await client.paymentMethods.create({ kind: "crypto", asset: "usdc", network: "solana", payer_address: "7dHb", refund_address: "9xQe" });
+    expect(result.method_key).toBe("crypto:usdc@solana");
+    expect(calls[0]?.body).toEqual({ kind: "crypto", asset: "usdc", network: "solana", payer_address: "7dHb", refund_address: "9xQe" });
+  });
+
+  test("accepts the longest values the API takes", async () => {
+    const { client, calls } = strict(ok(walletPaymentMethod()), ok(cryptoPaymentMethod()));
+    await client.paymentMethods.create({ kind: "wallet", brand: "papara", handle: "h".repeat(254), cashtag: "c".repeat(21) });
+    await client.paymentMethods.create({ kind: "crypto", asset: "a".repeat(32), network: "n".repeat(32), payer_address: "p".repeat(128) });
+    expect(calls).toHaveLength(2);
+  });
+
+  test.each([
+    [{ kind: "card", brand: "visa" }, "kind"],
+    [{ brand: "papara" }, "kind"],
+    [{ kind: "wallet", brand: "venmo" }, "brand"],
+    [{ kind: "wallet", brand: "papara", handle: "h".repeat(255) }, "handle"],
+    [{ kind: "wallet", brand: "cash_app_pay", cashtag: "c".repeat(22) }, "cashtag"],
+    [{ kind: "wallet", brand: "papara", asset: "usdc" }, "asset"],
+    [{ kind: "crypto", asset: "", network: "solana" }, "asset"],
+    [{ kind: "crypto", asset: "usdc", network: "n".repeat(33) }, "network"],
+    [{ kind: "crypto", asset: "usdc", network: "solana", refund_address: "r".repeat(129) }, "refund_address"],
+    [{ kind: "crypto", asset: "usdc" }, "network"],
+  ])("rejects %j", (params, fragment) => {
+    const { client, calls } = strict(ok(walletPaymentMethod()));
+    invalid(() => client.paymentMethods.create(params as never), fragment);
+    expect(calls).toHaveLength(0);
+  });
+});
+
+describe("customers.credits amounts", () => {
+  test.each([
+    ["issue", { currency: "USD", amount: "007", reason: "MANUAL" }],
+    ["issue", { currency: "USD", amount: 1, reason: "MANUAL" }],
+    ["apply", { invoice_id: "inv_1", max_amount: 1 }],
+    ["apply", { invoice_id: "inv_1", max_amount: "12345678901234567890" }],
+    ["adjust", { currency: "USD", amount: "-1" }],
+    ["adjust", { currency: "USD", amount: 5 }],
+  ] as const)("%s accepts %j", async (method, params) => {
+    const { client, calls } = setup(ok({}));
+    await (client.customers.credits[method] as (id: string, p: unknown) => Promise<unknown>)("cus_1", params);
+    expect(calls[0]?.body).toEqual(params);
+  });
+
+  test.each([
+    ["issue", { currency: "USD", amount: "0", reason: "MANUAL" }],
+    ["issue", { currency: "USD", amount: -5, reason: "MANUAL" }],
+    ["issue", { currency: "USD", amount: 1.5, reason: "MANUAL" }],
+    ["apply", { invoice_id: "inv_1", max_amount: 0 }],
+    ["apply", { invoice_id: "inv_1", max_amount: "-1" }],
+    ["adjust", { currency: "USD", amount: "0" }],
+    ["adjust", { currency: "USD", amount: "1.5" }],
+    ["adjust", { currency: "USD", amount: "ten" }],
+  ] as const)("%s rejects %j", (method, params) => {
+    const { client, calls } = setup(ok({}));
+    invalid(
+      () => (client.customers.credits[method] as (id: string, p: unknown) => Promise<unknown>)("cus_1", params),
+      `customers.credits.${method} params`,
+    );
+    expect(calls).toHaveLength(0);
   });
 });

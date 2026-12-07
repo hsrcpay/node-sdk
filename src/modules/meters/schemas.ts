@@ -38,7 +38,7 @@ export const MeterSchema = z.looseObject({
 });
 export type Meter = z.infer<typeof MeterSchema>;
 
-export const MeterEventSummarySchema = z.object({
+export const MeterEventSummarySchema = z.looseObject({
   window_start: InstantSchema,
   window_end: InstantSchema,
   /** Decimal text in the meter's aggregation, never a JS float. */
@@ -47,11 +47,11 @@ export const MeterEventSummarySchema = z.object({
 export type MeterEventSummary = z.infer<typeof MeterEventSummarySchema>;
 
 /** Per-event result. `duplicate` means the same `identifier` is already stored for the account. */
-export const MeterEventIngestItemSchema = z.object({
+export const MeterEventIngestItemSchema = z.looseObject({
   index: z.number().int().nonnegative(),
   id: z.string().nullable(),
   status: MeterEventIngestStatusSchema,
-  error: z.object({ code: z.string(), message: z.string() }).optional(),
+  error: z.looseObject({ code: z.string(), message: z.string() }).optional(),
 });
 export type MeterEventIngestItem = z.infer<typeof MeterEventIngestItemSchema>;
 

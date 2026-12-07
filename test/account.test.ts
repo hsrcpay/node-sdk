@@ -363,7 +363,7 @@ describe("webhooks", () => {
   test("list returns the endpoints and scopes them by account_id", async () => {
     const { http, calls } = setup(ok([webhook()]));
     const hooks = await new WebhooksResource(http).list({ account_id: "acc_1" });
-    expect(hooks[0]?.secret).toBe("whsec_test_1");
+    expect(hooks[0]?.secret).toBe("whsec_***abc123");
     expect(calls[0]?.url).toBe("http://api.test/v1/webhooks?account_id=acc_1");
   });
 
@@ -399,10 +399,11 @@ describe("webhooks", () => {
     expect(calls[0]?.body).toEqual({ enabled_events: [], secret: "whsec_new" });
   });
 
-  test("update rejects an empty patch", async () => {
+  test("update sends an empty patch as is, like the API accepts it", async () => {
     const { http, calls } = setup(ok(webhook()));
-    invalid(() => new WebhooksResource(http).update("wh_1", {}), "must contain at least one field to update");
-    expect(calls).toHaveLength(0);
+    await new WebhooksResource(http).update("wh_1", {});
+    expect(calls[0]?.method).toBe("PUT");
+    expect(calls[0]?.body).toEqual({});
   });
 
   test("delete resolves to nothing", async () => {

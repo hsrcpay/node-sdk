@@ -4,7 +4,7 @@ export const attempt = (overrides: Record<string, unknown> = {}) => ({
   charge_id: "ch_1",
   attempt_no: 1,
   attempt_reason: "INITIAL",
-  secure_mode: false,
+  customer_action: "none",
   three_ds_status: null,
   decline_class: null,
   decline_code: null,
@@ -36,19 +36,31 @@ export const charge = (overrides: Record<string, unknown> = {}) => ({
   performance: { duration: 412 },
   metadata: {},
   routing_plan_id: "rp_1",
-  routing_origin: "MERCHANT_DIRECT",
+  routing_origin: "AUTOPILOT",
   attempt_no: 1,
+  previous_charge_id: null,
   attempt_reason: "INITIAL",
-  secure_mode: false,
   decline_class: null,
-  payment_provider_id: "pp_1",
-  payment_provider_method_id: "ppm_1",
-  payment_provider_config_snapshot: null,
+  provider_identifier: "iyzico",
   payment_provider_config_id: "ppc_1",
+  method_key: "card:visa",
+  operation: "sale",
+  capture_mode: "native",
+  customer_action: "none",
+  definition_hash: "def_1",
+  execution: { configId: "ppc_1", methodKey: "card:visa" },
+  quote: null,
   created_at: "2026-01-01T00:00:00.000Z",
   updated_at: "2026-01-01T00:00:00.000Z",
   completed_at: "2026-01-01T00:00:01.000Z",
   superseded_at: null,
+  attempt: attempt(),
+  ...overrides,
+});
+
+export const preferences = (overrides: Record<string, unknown> = {}) => ({
+  capture: "automatic",
+  card: { authentication: "automatic" },
   ...overrides,
 });
 
@@ -67,6 +79,9 @@ export const payment = (overrides: Record<string, unknown> = {}) => ({
   updated_at: "2026-01-01T00:00:00.000Z",
   checkout_session_id: null,
   installments: null,
+  preferences: preferences(),
+  next_action: null,
+  routing_origin: null,
   ...overrides,
 });
 
@@ -74,12 +89,17 @@ export const refund = (overrides: Record<string, unknown> = {}) => ({
   object: "refund",
   id: "ref_1",
   charge_id: "ch_1",
-  status: "SUCCEEDED",
+  status: "COMPLETED",
   reason: "DEFAULT",
   reason_other: null,
   metadata: null,
   amount: 2500,
   currency: "TRY",
+  destination: null,
+  asset_amount: null,
+  rate: null,
+  provider_quote_id: null,
+  overpay_return: false,
   created_at: "2026-01-01T00:00:00.000Z",
   updated_at: "2026-01-01T00:00:00.000Z",
   ...overrides,
@@ -101,6 +121,6 @@ export const timelineEntry = (overrides: Record<string, unknown> = {}) => ({
 export const card = { name: "Ada Lovelace", pan: "4111111111111111", month: "12", year: "2030", cvv: "123" };
 
 export const confirmData = (overrides: Record<string, unknown> = {}) => ({
-  payment: payment({ status: "SUCCEEDED", charges: [charge()], latest_attempt: attempt() }),
+  payment: payment({ status: "SUCCEEDED", routing_origin: "AUTOPILOT", charges: [charge()], latest_attempt: attempt() }),
   confirmResult: { ok: true, results: [{ provider: "iyzico" }], latest_attempt: attempt(), ...overrides },
 });

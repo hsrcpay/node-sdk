@@ -36,8 +36,17 @@ describe("payments.create params", () => {
     [{ installments: 0 }, "installments"],
     [{ installments: 65 }, "installments"],
     [{ installments: 1.5 }, "installments"],
-    [{ auto_capture: false, installments: 3 }, "auto_capture"],
-    [{ secure_mode: "yes" }, "secure_mode"],
+    [{ preferences: { capture: "manual" }, installments: 3 }, "capture"],
+    [{ preferences: { capture: "later" } }, "capture"],
+    [{ preferences: { card: { authentication: "maybe" } } }, "authentication"],
+    [{ preferences: { methodKinds: [] } }, "methodKinds"],
+    [{ preferences: { methodKinds: ["bnpl"] } }, "methodKinds"],
+    [{ preferences: { configIds: [] } }, "configIds"],
+    [{ preferences: { configIds: [""] } }, "configIds"],
+    [{ preferences: { channel: "tv" } }, "channel"],
+    [{ preferences: { config_ids: ["ppc_1"] } }, "config_ids"],
+    [{ auto_capture: false }, "auto_capture"],
+    [{ secure_mode: "auto" }, "secure_mode"],
     [{ customer_id: "" }, "customer_id"],
     [{ price_id: 7 }, "price_id"],
     [{ metadata: "x" }, "metadata"],
@@ -58,11 +67,12 @@ describe("payments.create params", () => {
     expect(calls).toHaveLength(1);
   });
 
-  test("accepts installments with auto_capture true or unset", async () => {
+  test("accepts installments with automatic or unset capture", async () => {
     const { client, calls } = setup();
-    await client.payments.create({ amount: 100, installments: 3, auto_capture: true });
+    await client.payments.create({ amount: 100, installments: 3, preferences: { capture: "automatic" } });
+    await client.payments.create({ amount: 100, installments: 3, preferences: { card: {} } });
     await client.payments.create({ amount: 100, installments: 3 });
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(3);
   });
 
   test("the issues list names the failing path", () => {
@@ -80,21 +90,22 @@ describe("payments.confirm params", () => {
   const valid = { payment_method: { type: "card" as const, data: card } };
 
   test.each([
-    [{ ...valid, payment_method: { type: "card", data: { ...card, pan: "4111 1111 1111 1111" } } }, "pan"],
-    [{ ...valid, payment_method: { type: "card", data: { ...card, pan: "123" } } }, "pan"],
-    [{ ...valid, payment_method: { type: "card", data: { ...card, pan: "4".repeat(20) } } }, "pan"],
-    [{ ...valid, payment_method: { type: "card", data: { ...card, month: "13" } } }, "month"],
-    [{ ...valid, payment_method: { type: "card", data: { ...card, month: "0" } } }, "month"],
-    [{ ...valid, payment_method: { type: "card", data: { ...card, year: "203" } } }, "year"],
-    [{ ...valid, payment_method: { type: "card", data: { ...card, cvv: "12" } } }, "cvv"],
-    [{ ...valid, payment_method: { type: "card", data: { ...card, cvv: "12a" } } }, "cvv"],
-    [{ ...valid, payment_method: { type: "card", data: { ...card, name: "" } } }, "name"],
+    [{ ...valid, payment_method: { type: "card", data: { ...card, pan: 4111111111111111 } } }, "payment_method"],
+    [{ ...valid, payment_method: { type: "card", data: { ...card, cvv: undefined } } }, "payment_method"],
     [{ ...valid, payment_method: { type: "paypal", data: card } }, "payment_method"],
+    [{ ...valid, payment_method: { type: "wallet", data: card } }, "payment_method"],
+    [{ ...valid, payment_method: { type: "wallet", data: { brand: "venmo" } } }, "payment_method"],
+    [{ ...valid, payment_method: { type: "wallet", data: { brand: "cash_app_pay", cashtag: "x".repeat(22) } } }, "payment_method"],
+    [{ ...valid, payment_method: { type: "crypto", data: { asset: "", network: "solana" } } }, "payment_method"],
+    [{ ...valid, payment_method: { type: "crypto", data: { asset: "usdc", network: "x".repeat(33) } } }, "payment_method"],
+    [{ ...valid, payment_method: { type: "card", hosted: false } }, "payment_method"],
+    [{ ...valid, payment_method: { type: "wallet", hosted: true } }, "payment_method"],
     [{ ...valid, payment_method: { id: "" } }, "payment_method"],
     [{ ...valid, payment_method: { id: "pm_1", type: "card" } }, "payment_method"],
-    [{ ...valid, routing_strategy: { provider_identifier: ["only-one"] } }, "routing_strategy"],
-    [{ ...valid, routing_strategy: { provider_identifier: "a", payment_provider_config_id: "b" } }, "routing_strategy"],
-    [{ ...valid, routing_strategy: {} }, "routing_strategy"],
+    [{ ...valid, routing_strategy: { provider_identifier: "iyzico" } }, "routing_strategy"],
+    [{ ...valid, preferences: { card: {} } }, "authentication"],
+    [{ ...valid, preferences: { configIds: [] } }, "configIds"],
+    [{ ...valid, preferences: { capture: "never" } }, "capture"],
     [{ ...valid, payer_identity: { ip_address: 5 } }, "payer_identity"],
     [{ payment_method: undefined }, "payment_method"],
     [{}, "payment_method"],
@@ -103,27 +114,20 @@ describe("payments.confirm params", () => {
     expectInvalid((c) => c.payments.confirm("pay_1", params as never), fragment);
   });
 
-  test.each(["4111111111111111", "5555555555554444", "378282246310005", "4".repeat(12), "4".repeat(19)])("accepts pan %s", async (pan) => {
+  // The API checks card values itself (it strips spaces from the PAN), so the SDK only checks that they are strings.
+  test.each(["4111111111111111", "4111 1111 1111 1111", "378282246310005"])("accepts pan %s", async (pan) => {
     const { client, calls } = setup();
     await client.payments.confirm("pay_1", { payment_method: { type: "card", data: { ...card, pan } } });
     expect(calls).toHaveLength(1);
   });
 
-  test.each(["1", "01", "9", "12"])("accepts month %s", async (month) => {
+  test.each([
+    { type: "card" as const, hosted: true as const },
+    { type: "wallet" as const, data: { brand: "papara" as const, handle: "1234567890" }, save: true },
+    { type: "crypto" as const, data: { asset: "usdc", network: "solana", payer_address: "So1" } },
+  ])("accepts payment method %j", async (payment_method) => {
     const { client, calls } = setup();
-    await client.payments.confirm("pay_1", { payment_method: { type: "card", data: { ...card, month } } });
-    expect(calls).toHaveLength(1);
-  });
-
-  test.each(["30", "2030"])("accepts year %s", async (year) => {
-    const { client, calls } = setup();
-    await client.payments.confirm("pay_1", { payment_method: { type: "card", data: { ...card, year } } });
-    expect(calls).toHaveLength(1);
-  });
-
-  test.each(["123", "1234"])("accepts cvv %s", async (cvv) => {
-    const { client, calls } = setup();
-    await client.payments.confirm("pay_1", { payment_method: { type: "card", data: { ...card, cvv } } });
+    await client.payments.confirm("pay_1", { payment_method, preferences: { capture: "manual", methodKinds: ["crypto"] } });
     expect(calls).toHaveLength(1);
   });
 });
@@ -132,6 +136,8 @@ describe("other params", () => {
   test.each([
     [(c: HsrcpayClient) => c.payments.refund("pay_1", { reason: "BECAUSE" as never }), "reason"],
     [(c: HsrcpayClient) => c.payments.refund("pay_1", { reason_other: 5 as never }), "reason_other"],
+    [(c: HsrcpayClient) => c.payments.refund("pay_1", { destination: { address: "a" } as never }), "network"],
+    [(c: HsrcpayClient) => c.payments.refund("pay_1", { overpay_return: "yes" as never }), "overpay_return"],
     [(c: HsrcpayClient) => c.payments.timeline("pay_1", { limit: 0 }), "limit"],
     [(c: HsrcpayClient) => c.payments.timeline("pay_1", { limit: 101 }), "limit"],
     [(c: HsrcpayClient) => c.payments.timeline("pay_1", { starting_after: "" }), "starting_after"],
@@ -157,6 +163,11 @@ describe("resource ids", () => {
     ["payments.cancel", (c: HsrcpayClient, id: string) => c.payments.cancel(id)],
     ["payments.refund", (c: HsrcpayClient, id: string) => c.payments.refund(id)],
     ["payments.timeline", (c: HsrcpayClient, id: string) => c.payments.timeline(id)],
+    ["payments.accept", (c: HsrcpayClient, id: string) => c.payments.accept(id)],
+    ["payments.methods", (c: HsrcpayClient, id: string) => c.payments.methods(id)],
+    ["transactions.retrieve", (c: HsrcpayClient, id: string) => c.transactions.retrieve(id)],
+    ["routingPlans.retrieve", (c: HsrcpayClient, id: string) => c.routingPlans.retrieve(id)],
+    ["routingPolicy.versions.retrieve", (c: HsrcpayClient, id: string) => c.routingPolicy.versions.retrieve(id)],
     ["charges.retrieve", (c: HsrcpayClient, id: string) => c.charges.retrieve(id)],
     ["refunds.retrieve", (c: HsrcpayClient, id: string) => c.refunds.retrieve(id)],
   ])("%s rejects an empty or blank id", (_name, run) => {

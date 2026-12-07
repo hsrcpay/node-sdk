@@ -69,6 +69,7 @@ do {
 | `billingSettings.update(params)` | `PATCH /v1/billing/settings` (`account_id` in the query) |
 
 - Collection, dunning, trial, renewal, proration, invoice numbering and customer email settings. Each section and field is
-  optional in `update`; omitted values keep their current setting.
+  optional in `update`. Omitted sections keep their current setting, but inside a section you send, the API currently
+  resets the fields you leave out to their defaults: send each changed section in full.
 - `invoice.number_prefix` is 1 to 12 characters: an uppercase letter or digit, then uppercase letters, digits or `-`.
 - `dunning.retry_schedule_days` holds at most 8 days, each from 1 to 60.

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { IdSchema, InstantSchema, MetadataSchema, PageParamsSchema } from "../../core/schemas";
+import { IdSchema, InstantSchema, PageParamsSchema } from "../../core/schemas";
 
 /* ---------- enums ---------- */
 
@@ -143,7 +143,7 @@ export const CreateFeatureParamsSchema = z.strictObject({
   unit_label: z.string().min(1).nullable().optional(),
   /** Required for `metered` and `credit` features; must reference an active meter of the account. */
   meter_id: IdSchema.nullable().optional(),
-  metadata: MetadataSchema.optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 });
 export type CreateFeatureParams = z.input<typeof CreateFeatureParamsSchema>;
 
@@ -165,7 +165,7 @@ export const UpdateFeatureParamsSchema = z.strictObject({
   name: z.string().min(1).optional(),
   description: z.string().nullable().optional(),
   aggregation: FeatureAggregationSchema.optional(),
-  metadata: MetadataSchema.optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
   type: FeatureTypeSchema.optional(),
   meter_id: IdSchema.nullable().optional(),
 });

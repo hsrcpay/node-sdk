@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CurrencySchema, IdSchema, InstantSchema, MetadataSchema, PageParamsSchema } from "../../core/schemas";
+import { CurrencySchema, IdSchema, InstantSchema, PageParamsSchema } from "../../core/schemas";
 import { InvoiceCollectionBehaviorSchema } from "../subscriptions/schemas";
 
 export const InvoiceStatus = {
@@ -59,7 +59,12 @@ export const InvoiceLineItemSchema = z.looseObject({
   price_id: z.string().nullable(),
   period_start: InstantSchema.nullable(),
   period_end: InstantSchema.nullable(),
+  /** `usage` and `overage` lines: the meter the quantity was read from. */
   meter_id: z.string().nullable(),
+  /**
+   * `usage` and `overage` lines: the billed quantity scaled by 10^9 (1.5 units is `1500000000`); read
+   * `quantity_decimal` for the exact value as text. Null on other lines.
+   */
   usage_quantity: z.number().nullable(),
   usage_period_start: InstantSchema.nullable(),
   usage_period_end: InstantSchema.nullable(),
@@ -110,11 +115,14 @@ export type Invoice = z.infer<typeof InvoiceSchema>;
 
 /* ---------- request parameters ---------- */
 
+/** The billing API sets no limit on the number of metadata keys. */
+const metadataParam = z.record(z.string(), z.unknown());
+
 /**
- * Line item given by hand. The API turns amounts into bigints, so send integers in minor units. Date and bigint-only
- * fields of the API schema (`period_*`, `quantity_decimal`, `usage_*`, `meter_id`) are not offered: a JSON body
- * cannot carry them. The platform-generated line types are refused by the API with 400
- * `system_line_type_not_allowed`.
+ * Line item given by hand to `invoices.lines.add`. Send integer amounts in minor units. Only `custom`, `discount` and
+ * `tax` lines can be added: the platform-generated types are refused by the API with 400
+ * `system_line_type_not_allowed`. Date and bigint-only fields of the API schema (`period_*`) are not offered: a JSON
+ * body cannot carry them.
  */
 export const InvoiceLineItemParamsSchema = z.strictObject({
   type: InvoiceLineItemTypeSchema,
@@ -127,9 +135,22 @@ export const InvoiceLineItemParamsSchema = z.strictObject({
   subscription_id: IdSchema.nullable().optional(),
   subscription_item_id: IdSchema.nullable().optional(),
   price_id: IdSchema.nullable().optional(),
-  metadata: MetadataSchema.optional(),
+  metadata: metadataParam.optional(),
 });
 export type InvoiceLineItemParams = z.input<typeof InvoiceLineItemParamsSchema>;
+
+/**
+ * Line item in `invoices.create`. Same rules as `invoices.lines.add`, and `quantity` may also be null. Date and
+ * bigint-only fields of the API schema (`period_*`, `quantity_decimal`, `usage_*`) are not offered: a JSON body cannot
+ * carry them.
+ */
+export const CreateInvoiceLineItemParamsSchema = InvoiceLineItemParamsSchema.extend({
+  /** Defaults to 1. */
+  quantity: z.number().nullable().optional(),
+  /** The meter of a `usage` or `overage` line. Those lines are written by the platform, so a hand-made line leaves it out. */
+  meter_id: IdSchema.nullable().optional(),
+});
+export type CreateInvoiceLineItemParams = z.input<typeof CreateInvoiceLineItemParamsSchema>;
 
 /** `due_at` is not offered: the API schema types it as a date object, which a JSON body cannot carry. */
 export const CreateInvoiceParamsSchema = z.strictObject({
@@ -141,8 +162,8 @@ export const CreateInvoiceParamsSchema = z.strictObject({
   reason: InvoiceReasonSchema.optional(),
   currency: CurrencySchema,
   description: z.string().nullable().optional(),
-  metadata: MetadataSchema.optional(),
-  lines: z.array(InvoiceLineItemParamsSchema).optional(),
+  metadata: metadataParam.optional(),
+  lines: z.array(CreateInvoiceLineItemParamsSchema).optional(),
 });
 export type CreateInvoiceParams = z.input<typeof CreateInvoiceParamsSchema>;
 
@@ -154,13 +175,18 @@ export const ListInvoicesParamsSchema = PageParamsSchema.extend({
 });
 export type ListInvoicesParams = z.input<typeof ListInvoicesParamsSchema>;
 
-/** Only a draft can be updated. */
+/** Only a draft can be updated. `due_at` is not offered: the API schema types it as a date object. */
 export const UpdateInvoiceParamsSchema = z.strictObject({
   description: z.string().nullable().optional(),
   collection_behavior: InvoiceCollectionBehaviorSchema.nullable().optional(),
-  metadata: MetadataSchema.optional(),
+  metadata: metadataParam.optional(),
 });
 export type UpdateInvoiceParams = z.input<typeof UpdateInvoiceParamsSchema>;
 
-export const UpdateInvoiceLineItemParamsSchema = InvoiceLineItemParamsSchema.partial();
+/**
+ * Fields of a draft line to change. The API does not keep the fields left out: today it resets `quantity` to 1,
+ * `metadata` to `{}`, and `unit_amount`, `subscription_id`, `subscription_item_id`, `price_id` and the line period to
+ * null. Send every field the line should keep.
+ */
+export const UpdateInvoiceLineItemParamsSchema = CreateInvoiceLineItemParamsSchema.partial();
 export type UpdateInvoiceLineItemParams = z.input<typeof UpdateInvoiceLineItemParamsSchema>;

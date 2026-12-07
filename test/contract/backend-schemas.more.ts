@@ -60,6 +60,7 @@ export const CustomerUpdateBodySchema = z.object({
   name: z.string().optional(),
   email: z.email().optional(),
   phone: z.string().optional(),
+  // Accepted by the HTTP schema, then dropped by the use case (`UpdateCustomerCommandContract`); the SDK leaves them out.
   address: z.string().optional(),
   city: z.string().optional(),
   state: z.string().optional(),

@@ -19,10 +19,17 @@ await hsrcpay.subscriptions.resume(subscription.id);
 | `list({ customer_id?, status?, page?, limit? })` | Paginated |
 | `retrieve(id)` | Includes `items` and `dunning_state` |
 | `update(id, { payment_method_id?, metadata?, collection_behavior?, days_until_due? })` | A new payment method on a subscription in dunning schedules an immediate retry |
-| `cancel(id, { cancel_at_period_end?, canceled_reason?, prorate? })` | Immediate by default: voids open invoices; `prorate` credits the unused paid time. `prorate` with `cancel_at_period_end` is rejected |
+| `cancel(id, { cancel_at_period_end?, canceled_reason?, prorate? })` | Immediate by default, see below. `prorate` with `cancel_at_period_end` is rejected |
 | `resume(id)` | Clears `cancel_at_period_end` |
 
 Statuses: `active`, `trialing`, `pending`, `past_due`, `unpaid`, `canceled`, `incomplete`, `expired`.
+
+Canceling stops automatic collection. Open invoices stay open and payable: collect them, or void them with
+`invoices.void(id)`. An immediate cancel also bills a closing invoice for the final partial period, and with `prorate`
+credits the unused part of the paid period when no invoice was open. `cancel_at_period_end: true` only flags the
+subscription; it ends at the end of the period.
+
+Metadata has no key limit here.
 
 `billing_cycle_anchor` is not offered: the API types it as a date object, which a JSON body cannot carry.
 
@@ -42,10 +49,16 @@ await hsrcpay.subscriptions.changes.schedule(id, { change_type: "replace_item", 
 | `changes.list(id)` | Applied, scheduled and canceled changes (a plain array) |
 | `changes.preview(id, change)` | What it would charge or credit now; applies nothing |
 | `changes.schedule(id, change)` | `timing: "immediate"` (default, prorated now) or `"period_end"` |
-| `changes.cancel(id, changeId, { canceled_reason? })` | Only a scheduled change (`pending_payment`) can be canceled |
+| `changes.cancel(id, changeId, { canceled_reason? })` | Cancels a pending change (`pending_payment`), see below |
 
 A change takes `change_type` (`replace_item`, `add_item`, `remove_item`, `quantity_change`), `item_id`, `price_id`,
 `quantity` (1 to 1,000,000), `timing`, `proration_behavior` (`none`, `create_prorations`, `always_invoice`) and
-`payment_behavior`: an immediate change that owes money either waits for its invoice to be paid
-(`pending_if_incomplete`, the default; it ends `expired` or `payment_failed` when unpaid) or applies at once
-(`allow_incomplete`).
+`payment_behavior`. An immediate change that owes money is invoiced first: with `pending_if_incomplete` (the default) it
+stays `pending_payment` until the invoice is paid and ends `expired` or `payment_failed` when it is not; with
+`allow_incomplete` it applies at once. Other immediate changes apply right away; a `period_end` change applies before
+the next renewal.
+
+`changes.cancel` works on any `pending_payment` change: one waiting for the period end, or an immediate one waiting for
+its invoice. That invoice is voided, or credited back to the customer if it was paid meanwhile. If the invoice is
+already paid, the change is applied instead and the call answers 409. A change that is already `canceled` comes back
+as is; other statuses answer 409.

@@ -46,6 +46,9 @@ export type RequestOptions = {
 };
 
 export type MutationOptions = RequestOptions & {
-  /** Sent as `Idempotency-Key`. Required for a POST or PATCH to be retried automatically. */
+  /**
+   * Sent as `Idempotency-Key` (1 to 255 characters). The API honors it on `payments.confirm`, and only that call is
+   * then retried automatically. Every other endpoint ignores the header, so their POST and PATCH are sent once.
+   */
   idempotencyKey?: string;
 };

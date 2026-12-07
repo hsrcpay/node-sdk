@@ -68,6 +68,7 @@ export class CheckoutSessionsResource extends Resource {
 
 /** Hosted-checkout steps open to a publishable key. Every call is identified by the session token. */
 export class PublicCheckoutSessionsResource extends Resource {
+  /** The session plus the hosted-checkout fields `payment_method_types`, `payment_methods`, `payment` and line item `catalog`. */
   retrieveByToken(token: string, options: RequestOptions = {}): Promise<CheckoutSession> {
     return this.http.data(
       { method: "GET", path: `/v1/checkout-sessions/token/${this.id(token, "token")}`, ...options },
