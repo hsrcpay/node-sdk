@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.0.0-rc.1](https://github.com/hsrcpay/node-sdk/compare/v1.1.0-rc.1...v2.0.0-rc.1) (2026-12-07)
+
+
+### ⚠ BREAKING CHANGES
+
+* payments.create drops auto_capture and secure_mode and payments.confirm drops routing_strategy; use preferences. Charge, Transaction, PaymentMethod, PaymentProvider and PaymentProviderConfig schemas follow the current API. paymentProviders.list is paginated and paymentProviders.methods is removed. paymentProviderConfigs.fees becomes feeRules and rules is removed. customers.update no longer takes address, city, state or zip. Only payments.confirm is retried with an idempotency key.
+
+### Features
+
+* sync the SDK with the current API ([5817adb](https://github.com/hsrcpay/node-sdk/commit/5817adb50fccf01b3c9c0767e72602772fab1675))
+
 ## [1.1.0-rc.1](https://github.com/hsrcpay/node-sdk/compare/v1.0.0-rc.1...v1.1.0-rc.1) (2026-12-05)
 
 
