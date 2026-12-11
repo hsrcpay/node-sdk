@@ -36,6 +36,14 @@ export class AccountResource extends Resource {
     const body = this.input(UpdateAccountParamsSchema, params, "account.update params");
     return this.http.data({ method: "PUT", path: `/v1/accounts/${id}`, body, ...options }, AccountSchema);
   }
+
+  /**
+   * Deletes a sandbox account (an id that carries `test_`). A live account answers 403
+   * ("Live accounts cannot be deleted"), an unknown id answers 404.
+   */
+  delete(accountId: string, options: RequestOptions = {}): Promise<void> {
+    return this.http.data({ method: "DELETE", path: `/v1/accounts/${this.id(accountId, "accountId")}`, ...options });
+  }
 }
 
 export class AccountSettingsResource extends Resource {

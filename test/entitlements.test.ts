@@ -276,6 +276,32 @@ describe("customer entitlements", () => {
     expect(calls[0]?.body).toEqual({ feature: "ai_tokens", amount: "-5", reason: "support credit", idempotency_key: "adj-1" });
   });
 
+  test.each(["0", "-0", "0.000", "-0.000000000", "00"])("credit ledger adjust rejects the zero amount %p before sending", (amount) => {
+    const { http, calls } = setup(ok(creditAdjustment(), 201));
+    invalid(
+      () =>
+        new CustomerEntitlementsResource(http).creditLedger.adjust("cus_1", {
+          feature: "ai_tokens",
+          amount,
+          reason: "support credit",
+          idempotency_key: "adj-1",
+        }),
+      "must be non-zero",
+    );
+    expect(calls).toHaveLength(0);
+  });
+
+  test.each(["0.5", "-0.000000001", "10"])("credit ledger adjust accepts the non-zero amount %p", async (amount) => {
+    const { http, calls } = setup(ok(creditAdjustment(), 201));
+    await new CustomerEntitlementsResource(http).creditLedger.adjust("cus_1", {
+      feature: "ai_tokens",
+      amount,
+      reason: "support credit",
+      idempotency_key: "adj-1",
+    });
+    expect(calls).toHaveLength(1);
+  });
+
   test("credit ledger adjust rejects a number where a decimal string is required", () => {
     const { http, calls } = setup(ok(creditAdjustment(), 201));
     invalid(

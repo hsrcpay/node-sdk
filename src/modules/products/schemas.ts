@@ -15,6 +15,10 @@ export const MAX_PRODUCT_IMAGES = 8;
 export const MAX_MARKETING_FEATURES = 15;
 export const STATEMENT_DESCRIPTOR_LENGTH = { min: 5, max: 22 } as const;
 export const MAX_UNIT_LABEL_LENGTH = 12;
+export const MAX_PRODUCT_NAME_LENGTH = 250;
+
+/** Trimmed like the API does; must not be empty after trimming. */
+const ProductNameSchema = z.string().trim().min(1, "Name is required.").max(MAX_PRODUCT_NAME_LENGTH);
 
 /* ---------- responses ---------- */
 
@@ -123,7 +127,7 @@ const productFields = {
 export const CreateProductParamsSchema = z.strictObject({
   /** Sent in the request body. Defaults to the account of the API key, so omit it with an API key. */
   account_id: IdSchema.optional(),
-  name: z.string(),
+  name: ProductNameSchema,
   /** Unique per account. Generated when omitted. */
   lookup_key: z.string().optional(),
   status: z.enum([ProductStatus.ACTIVE, ProductStatus.INACTIVE]).optional(),
@@ -138,7 +142,7 @@ export type CreateProductParams = z.input<typeof CreateProductParamsSchema>;
 /** Status changes go through `products.updateStatus`; the type is immutable. */
 export const UpdateProductParamsSchema = z.strictObject({
   lookup_key: z.string().optional(),
-  name: z.string().optional(),
+  name: ProductNameSchema.optional(),
   /** An active price of this product; null unsets it. */
   default_price_id: z.string().nullable().optional(),
   ...productFields,

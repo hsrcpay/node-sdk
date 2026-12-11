@@ -248,13 +248,24 @@ export const ListPaymentsParamsSchema = PageParamsSchema.extend({
 });
 export type ListPaymentsParams = z.input<typeof ListPaymentsParamsSchema>;
 
-/** Raw card data. The API normalizes the values itself (spaces in `pan` are removed), so they are plain strings here. */
+/** Card number: 12 to 19 digits; spaces and dashes between them are allowed (the API removes them). */
+const CardPanSchema = z
+  .string()
+  .refine((value) => /^[\d\s-]+$/.test(value) && /^\d{12,19}$/.test(value.replace(/[\s-]/g, "")), {
+    message: "Card number must be 12 to 19 digits",
+  });
+
+/** Raw card data, checked with the API's own format rules. */
 export const CardSchema = z.strictObject({
   name: z.string(),
-  pan: z.string(),
-  month: z.string(),
-  year: z.string(),
-  cvv: z.string(),
+  pan: CardPanSchema,
+  month: z.string().regex(/^(0?[1-9]|1[0-2])$/, "Expiry month must be 1 to 12"),
+  year: z.string().regex(/^(\d{2}|\d{4})$/, "Expiry year must be 2 or 4 digits"),
+  /** Optional: some flows send no CVV. When given it must be 3 or 4 digits; an empty string counts as absent. */
+  cvv: z
+    .string()
+    .regex(/^(\d{3,4})?$/, "CVV must be 3 or 4 digits")
+    .optional(),
 });
 export type Card = z.infer<typeof CardSchema>;
 

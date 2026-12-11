@@ -160,6 +160,36 @@ describe("payments.confirm", () => {
     expect(calls[0]?.headers["Idempotency-Key"]).toBeUndefined();
   });
 
+  test.each([
+    { ...card, cvv: undefined },
+    { ...card, cvv: "" },
+    { ...card, cvv: "1234" },
+    { ...card, pan: "4111 1111-1111 1111", month: "7", year: "30" },
+    { ...card, pan: "411111111111", month: "09" },
+  ])("accepts card data %j", async (data) => {
+    const { client, calls } = setup(ok(confirmData()));
+    await client.payments.confirm("pay_1", { payment_method: { type: "card", data } });
+    expect(calls).toHaveLength(1);
+  });
+
+  test.each([
+    ["pan", ""],
+    ["pan", "4111"],
+    ["pan", "4111abcd11111111"],
+    ["pan", "4".repeat(20)],
+    ["month", "0"],
+    ["month", "13"],
+    ["year", "abc"],
+    ["year", "203"],
+    ["cvv", "12"],
+    ["cvv", "12a"],
+    ["cvv", "12345"],
+  ])("rejects card %s = %p before sending", (field, value) => {
+    const { client, calls } = setup(ok(confirmData()));
+    invalid(() => client.payments.confirm("pay_1", { payment_method: { type: "card", data: { ...card, [field]: value } } }), "payment_method");
+    expect(calls).toHaveLength(0);
+  });
+
   test("parses the typed next action", async () => {
     const { client } = setup(ok(confirmData({ ok: false, paymentNextAction: fx.nextActions.pushTransfer })));
     const result = await client.payments.confirm("pay_1", { payment_method: { type: "crypto", data: { asset: "usdc", network: "solana" } } });

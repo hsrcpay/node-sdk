@@ -49,6 +49,10 @@ export const WebhookDeliveryAttemptSchema = z.looseObject({
   /** A `WebhookDeliveryAttemptStatus` value. Typed as a string so a new status does not break parsing. */
   status: z.string(),
   response_code: z.number().nullable(),
+  /**
+   * The receiver's reply as stored: `{ text, json }`, where `text` is the raw body (null when empty) and `json` is
+   * currently always null. May be null. Typed loosely so a new stored shape does not break parsing.
+   */
   response_body: z.unknown(),
   response_body_length: z.number().nullable(),
   fail_reason: z.string().nullable(),
@@ -57,7 +61,10 @@ export const WebhookDeliveryAttemptSchema = z.looseObject({
 });
 export type WebhookDeliveryAttempt = z.infer<typeof WebhookDeliveryAttemptSchema>;
 
-/** `delivery_attempts` and `webhook` are present only on the single-delivery read. */
+/**
+ * `delivery_attempts` (newest first) and `webhook` are embedded by both `deliveries.list` and `deliveries.retrieve`.
+ * They stay optional because the API omits them when the relation is not loaded.
+ */
 export const WebhookDeliverySchema = z.looseObject({
   object: z.literal("webhook_delivery"),
   id: z.string(),

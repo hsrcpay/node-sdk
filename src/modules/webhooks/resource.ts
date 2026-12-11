@@ -70,7 +70,7 @@ export class WebhookDeliveriesResource extends Resource {
     super(http);
   }
 
-  /** Newest first. Each delivery embeds its attempt history only on `retrieve`. */
+  /** Newest first. Each delivery embeds its attempt history (`delivery_attempts`, newest first) and its `webhook`. */
   list(params: ListWebhookDeliveriesParams = {}, options: RequestOptions = {}): Promise<Page<WebhookDelivery>> {
     const query = this.input(ListWebhookDeliveriesParamsSchema, params, "webhooks.deliveries.list params");
     return this.http.page({ method: "GET", path: "/v1/webhooks/deliveries", query, ...options }, WebhookDeliverySchema);

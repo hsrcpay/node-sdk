@@ -45,7 +45,10 @@ with `capture` and `card.authentication` always filled in.
 
 `payment_method` is one of:
 
-- a card: `{ type: "card", data: { name, pan, month, year, cvv }, save?: true }`;
+- a card: `{ type: "card", data: { name, pan, month, year, cvv? }, save?: true }`. The SDK checks the API's format
+  rules before sending: `pan` is 12 to 19 digits (spaces and dashes between them allowed), `month` is 1 to 12 (`7` or
+  `07`), `year` has 2 or 4 digits, and `cvv`, when given, has 3 or 4 digits. `cvv` is optional; an empty string
+  counts as absent;
 - a card the provider's own page collects: `{ type: "card", hosted: true }` (never saved);
 - a wallet: `{ type: "wallet", data: { brand: "cash_app_pay" | "papara" | "paypal", handle?, cashtag? } }`;
 - crypto: `{ type: "crypto", data: { asset: "usdc", network: "solana", payer_address?, refund_address? } }`;

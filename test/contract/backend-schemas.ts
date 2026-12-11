@@ -82,7 +82,22 @@ export const PaymentPreferencesOverrideSchema = z.strictObject({
 });
 
 /** schemas/payment/payment-method.schema.ts */
-export const CardSchema = z.object({ name: z.string(), pan: z.string(), month: z.string(), year: z.string(), cvv: z.string() });
+const CardPanSchema = z
+  .string()
+  .refine((value) => /^[\d\s-]+$/.test(value) && /^\d{12,19}$/.test(value.replace(/[\s-]/g, "")), {
+    message: "Card number must be 12 to 19 digits",
+  });
+
+export const CardSchema = z.object({
+  name: z.string(),
+  pan: CardPanSchema,
+  month: z.string().regex(/^(0?[1-9]|1[0-2])$/, "Expiry month must be 1 to 12"),
+  year: z.string().regex(/^(\d{2}|\d{4})$/, "Expiry year must be 2 or 4 digits"),
+  cvv: z
+    .string()
+    .regex(/^(\d{3,4})?$/, "CVV must be 3 or 4 digits")
+    .optional(),
+});
 
 export const WalletInputSchema = z.object({
   brand: z.enum(BACKEND_ENUMS.walletBrand),
