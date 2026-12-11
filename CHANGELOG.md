@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.1-rc.1](https://github.com/hsrcpay/node-sdk/compare/v2.0.0-rc.1...v2.0.1-rc.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* sync payments, credit ledger, products, account and webhooks with the API ([#8](https://github.com/hsrcpay/node-sdk/issues/8)) ([6f31837](https://github.com/hsrcpay/node-sdk/commit/6f318370d2c2f844b45391bbe0d2c77d79335bc7))
+
 ## [2.0.0-rc.1](https://github.com/hsrcpay/node-sdk/compare/v1.1.0-rc.1...v2.0.0-rc.1) (2026-12-07)
 
 
