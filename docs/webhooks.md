@@ -34,8 +34,10 @@ const { secret } = await hsrcpay.webhooks.secret(hook.id);
 | `webhooks.deliveries.list(params?)` | `GET /v1/webhooks/deliveries` |
 | `webhooks.deliveries.retrieve(id)` | `GET /v1/webhooks/deliveries/:id` |
 
-- `list` is paginated (`page`, `limit`) and filters by `webhook_id`. `retrieve` adds the attempt history (`delivery_attempts`)
-  and the endpoint (`webhook`).
+- `list` is paginated (`page`, `limit`) and filters by `webhook_id`. Both `list` and `retrieve` embed the attempt history
+  (`delivery_attempts`, newest first) and the endpoint (`webhook`).
+- An attempt's `response_body` is stored as `{ text, json }`: `text` is the receiver's raw reply (`null` when empty),
+  `json` is currently always `null`.
 - A delivery `status` is one of `WebhookDeliveryStatus` (`PENDING`, `PROCESSING`, `SUCCEEDED`, `FAILED`), an attempt
   `status` one of `WebhookDeliveryAttemptStatus` (`PENDING`, `SUCCEEDED`, `FAILED`). Both are typed as strings, so a new
   value does not break parsing.
@@ -59,3 +61,13 @@ const event = await constructWebhookEvent({
 - `constructWebhookEvent` throws `WebhookSignatureError` on a mismatch and returns the parsed envelope otherwise.
 - The helpers use Web Crypto only and run on Node 20+ and edge runtimes. Comparison is constant time.
 - The scheme has no timestamp, so the SDK cannot reject old deliveries. Deliveries are retried, so dedupe on `event.id`.
+
+## Acknowledging a delivery
+
+A delivery counts as successful only when your endpoint answers with a **2xx status and the body `ok`** (compared
+case-insensitively, so `OK` works too). Any other body, even with a 2xx status, marks the attempt `FAILED` with
+`fail_reason: "body is not ok"`, and the delivery is retried.
+
+```ts
+return new Response("ok", { status: 200 });
+```

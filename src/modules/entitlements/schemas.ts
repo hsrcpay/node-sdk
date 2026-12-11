@@ -195,8 +195,14 @@ export const AdjustCreditLedgerParamsSchema = z.strictObject({
   account_id: IdSchema.optional(),
   /** Feature lookup key. */
   feature: IdSchema,
-  /** Signed decimal string with at most 9 fractional digits. Negative draws on spendable lots. */
-  amount: z.string().regex(SIGNED_DECIMAL, "must be a signed decimal with at most 9 fractional digits"),
+  /**
+   * Signed decimal string with at most 9 fractional digits. Negative draws on spendable lots. Never zero: the API
+   * answers 400 `invalid_adjust_amount`, so a zero amount is rejected before the request.
+   */
+  amount: z
+    .string()
+    .regex(SIGNED_DECIMAL, "must be a signed decimal with at most 9 fractional digits")
+    .refine((value) => /[1-9]/.test(value), "must be non-zero"),
   reason: z.string().trim().min(3).max(500),
   idempotency_key: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, "uses letters, digits, '_' or '-' (1 to 64 characters)"),
 });

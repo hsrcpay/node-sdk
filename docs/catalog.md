@@ -24,7 +24,8 @@ const product = await hsrcpay.products.create({
 
 - `type` (`service` or `good`) cannot change after creation. Status changes go through `updateStatus`
   (`active`, `inactive`, `archived`; archiving is final). Creating takes only `active` or `inactive`.
-- Limits checked on the client: up to 8 `images` (absolute https URLs without credentials, up to 2048 characters),
+- Limits checked on the client: `name` is trimmed and must be 1 to 250 characters (on `create` and on `update`
+  when sent), up to 8 `images` (absolute https URLs without credentials, up to 2048 characters),
   15 `marketing_features`, `statement_descriptor` of 5 to 22 characters, `unit_label` up to 12. Images, the
   statement descriptor and the unit label are trimmed first, as the API does. `metadata` holds flat scalars: up to 50 keys, keys up to 40 and strings up to 500
   characters.

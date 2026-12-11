@@ -77,6 +77,9 @@ describe("products", () => {
 
   test.each([
     [{}, "name"],
+    [{ name: "" }, "name"],
+    [{ name: "   " }, "name"],
+    [{ name: "a".repeat(251) }, "name"],
     [{ name: "P", status: "archived" }, "status"],
     [{ name: "P", type: "bundle" }, "type"],
     [{ name: "P", images: Array.from({ length: 9 }, () => "https://x.test/a.png") }, "images"],
@@ -110,6 +113,20 @@ describe("products", () => {
     const { client, calls } = setup(ok(product()));
     await client.products.create({ name: "P", ...(extra as object) });
     expect(calls).toHaveLength(1);
+  });
+
+  test("create and update send the name trimmed, like the API stores it", async () => {
+    const { client, calls } = setup(ok(product()));
+    await client.products.create({ name: "  Pro  " });
+    await client.products.update("prod_1", { name: " Pro 2 " });
+    expect(calls[0]?.body).toEqual({ name: "Pro" });
+    expect(calls[1]?.body).toEqual({ name: "Pro 2" });
+  });
+
+  test("update rejects a blank name before sending", () => {
+    const { client, calls } = setup(ok(product()));
+    invalid(() => client.products.update("prod_1", { name: "  " }), "name");
+    expect(calls).toHaveLength(0);
   });
 
   test("updateStatus rejects an unknown status", () => {

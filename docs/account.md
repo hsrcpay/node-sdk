@@ -8,7 +8,10 @@ Needs a **secret key**. See [where `account_id` is needed](account-id.md). The a
 |---|---|
 | `account.retrieve(id)` | `GET /v1/accounts/:id` |
 | `account.update(id, params)` | `PUT /v1/accounts/:id` |
+| `account.delete(id)` | `DELETE /v1/accounts/:id` |
 
+- `delete` removes a **sandbox** account (an id that carries `test_`) and resolves to `undefined`. A live account answers
+  403 (`Live accounts cannot be deleted`) and an unknown id 404.
 - `update` takes `name`, `country` (`US` or `TR`), `currency`, `timezone` (an IANA name from the list in `AccountTimezone`)
   and `metadata`. Omitted fields keep their value. Metadata keys you send overwrite the stored ones.
 

@@ -114,7 +114,8 @@ await hsrcpay.customers.entitlements.grants.create("cus_1", {
   `starts_at` defaults to now and `expires_at` to open-ended. Dates are ISO strings or `Date` objects.
 - `grants.revoke` ends a grant now. The row is kept with `expires_at` set, and revoking twice is a no-op.
 - `creditLedger.list` takes `feature` (a credit feature's lookup key) and returns newest first, up to 100 per page.
-- `creditLedger.adjust` posts a signed decimal `amount` for one feature. A negative amount draws on the spendable lots and
+- `creditLedger.adjust` posts a signed decimal `amount` for one feature. The amount must not be zero (the API answers 400
+  `invalid_adjust_amount`; the SDK rejects it before sending). A negative amount draws on the spendable lots and
   is refused with `insufficient_credit` when they hold less. `idempotency_key` (letters, digits, `_` or `-`, up to 64) makes
   retries safe; the result carries `replayed: true` on a repeat.
 

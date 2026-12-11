@@ -186,13 +186,13 @@ export const webhookSecret = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-export const webhookAttempt =(overrides: Record<string, unknown> = {}) => ({
+export const webhookAttempt = (overrides: Record<string, unknown> = {}) => ({
   object: "webhook_delivery_attempt",
   id: "wda_1",
   delivery_id: "wd_1",
   status: "SUCCEEDED",
   response_code: 200,
-  response_body: "ok",
+  response_body: { text: "ok", json: null },
   response_body_length: 2,
   fail_reason: null,
   created_at: T,

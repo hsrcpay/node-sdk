@@ -91,7 +91,8 @@ describe("payments.confirm params", () => {
 
   test.each([
     [{ ...valid, payment_method: { type: "card", data: { ...card, pan: 4111111111111111 } } }, "payment_method"],
-    [{ ...valid, payment_method: { type: "card", data: { ...card, cvv: undefined } } }, "payment_method"],
+    [{ ...valid, payment_method: { type: "card", data: { ...card, cvv: "12" } } }, "payment_method"],
+    [{ ...valid, payment_method: { type: "card", data: { ...card, pan: "4111" } } }, "payment_method"],
     [{ ...valid, payment_method: { type: "paypal", data: card } }, "payment_method"],
     [{ ...valid, payment_method: { type: "wallet", data: card } }, "payment_method"],
     [{ ...valid, payment_method: { type: "wallet", data: { brand: "venmo" } } }, "payment_method"],
@@ -114,8 +115,8 @@ describe("payments.confirm params", () => {
     expectInvalid((c) => c.payments.confirm("pay_1", params as never), fragment);
   });
 
-  // The API checks card values itself (it strips spaces from the PAN), so the SDK only checks that they are strings.
-  test.each(["4111111111111111", "4111 1111 1111 1111", "378282246310005"])("accepts pan %s", async (pan) => {
+  // Same format rules as the API: 12 to 19 digits, spaces and dashes between them allowed (the API strips them).
+  test.each(["4111111111111111", "4111 1111 1111 1111", "4111-1111-1111-1111", "378282246310005"])("accepts pan %s", async (pan) => {
     const { client, calls } = setup();
     await client.payments.confirm("pay_1", { payment_method: { type: "card", data: { ...card, pan } } });
     expect(calls).toHaveLength(1);

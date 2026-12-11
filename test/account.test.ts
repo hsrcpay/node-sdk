@@ -20,6 +20,7 @@ import {
   reportExport,
   settingsAuditEntry,
   webhook,
+  webhookAttempt,
   webhookDelivery,
   webhookSecret,
 } from "./fixtures.account";
@@ -273,6 +274,26 @@ describe("account", () => {
     expect(calls).toHaveLength(0);
   });
 
+  test("delete sends DELETE and resolves to undefined", async () => {
+    const { http, calls } = setup(ok(undefined));
+    await expect(new AccountResource(http).delete("acc_test_1")).resolves.toBeUndefined();
+    expect(calls[0]?.method).toBe("DELETE");
+    expect(calls[0]?.url).toBe("http://api.test/v1/accounts/acc_test_1");
+  });
+
+  test("delete surfaces the 403 refusal for a live account", async () => {
+    const { http } = setup(fail(403, "Live accounts cannot be deleted"));
+    const error = await new AccountResource(http).delete("acc_1").catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(HsrcpayApiError);
+    expect((error as HsrcpayApiError).status).toBe(403);
+  });
+
+  test("delete rejects an empty id before sending", async () => {
+    const { http, calls } = setup(ok(undefined));
+    invalid(() => new AccountResource(http).delete(""), "accountId");
+    expect(calls).toHaveLength(0);
+  });
+
   test("settings retrieve lists every setting", async () => {
     const { http, calls } = setup(ok(accountSettings()));
     const result = await new AccountResource(http).settings.retrieve("acc_1");
@@ -420,10 +441,12 @@ describe("webhooks", () => {
     expect(calls[0]?.url).toBe("http://api.test/v1/webhooks/wh_1/secret");
   });
 
-  test("deliveries list pages with the endpoint filter", async () => {
-    const { http, calls } = setup(page([webhookDelivery()]));
+  test("deliveries list pages with the endpoint filter and keeps the embedded attempts and webhook", async () => {
+    const { http, calls } = setup(page([webhookDelivery({ delivery_attempts: [webhookAttempt()], webhook: webhook() })]));
     const result = await new WebhooksResource(http).deliveries.list({ account_id: "acc_1", webhook_id: "wh_1", page: 1, limit: 20 });
     expect(result.data[0]?.event_type).toBe("payment.succeeded");
+    expect(result.data[0]?.delivery_attempts?.[0]?.response_body).toEqual({ text: "ok", json: null });
+    expect(result.data[0]?.webhook?.id).toBe("wh_1");
     expect(calls[0]?.url.split("?")[0]).toBe("http://api.test/v1/webhooks/deliveries");
     expect(queryOf(calls[0]!.url)).toEqual({ account_id: "acc_1", webhook_id: "wh_1", page: "1", limit: "20" });
   });
@@ -431,23 +454,7 @@ describe("webhooks", () => {
   test("deliveries retrieve reads one delivery with its attempts", async () => {
     const { http, calls } = setup(
       ok(
-        webhookDelivery({
-          delivery_attempts: [
-            {
-              object: "webhook_delivery_attempt",
-              id: "wda_1",
-              delivery_id: "wd_1",
-              status: "SUCCEEDED",
-              response_code: 200,
-              response_body: "ok",
-              response_body_length: 2,
-              fail_reason: null,
-              created_at: "2026-01-01T00:00:00.000Z",
-              updated_at: "2026-01-01T00:00:00.000Z",
-            },
-          ],
-          webhook: webhook(),
-        }),
+        webhookDelivery({ delivery_attempts: [webhookAttempt()], webhook: webhook() }),
       ),
     );
     const delivery = await new WebhooksResource(http).deliveries.retrieve("wd_1");
