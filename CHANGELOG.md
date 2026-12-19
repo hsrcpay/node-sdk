@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.0.0](https://github.com/hsrcpay/node-sdk/compare/v2.0.1-rc.1...v2.0.0) (2026-12-19)
+
+
+### ⚠ BREAKING CHANGES
+
+* generate the SDK with sdkgen for HSRCPay API 2026-12-19 ([#10](https://github.com/hsrcpay/node-sdk/issues/10))
+
+### Features
+
+* generate the SDK with sdkgen for HSRCPay API 2026-12-19 ([#10](https://github.com/hsrcpay/node-sdk/issues/10)) ([b46aeb5](https://github.com/hsrcpay/node-sdk/commit/b46aeb572a73e155408d9f1e7c705c8752c5867c))
+
 ## [2.0.1-rc.1](https://github.com/hsrcpay/node-sdk/compare/v2.0.0-rc.1...v2.0.1-rc.1) (2026-12-11)
 
 
