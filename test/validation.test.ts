@@ -31,23 +31,21 @@ describe("payments.create params", () => {
     [{ amount: 10.5 }, "amount"],
     [{ amount: "100" }, "amount"],
     [{ amount: Number.NaN }, "amount"],
-    [{ currency: "JPY" }, "currency"],
+    [{ currency: "XYZ" }, "currency"],
     [{ currency: "try" }, "currency"],
     [{ installments: 0 }, "installments"],
     [{ installments: 65 }, "installments"],
     [{ installments: 1.5 }, "installments"],
-    [{ preferences: { capture: "manual" }, installments: 3 }, "capture"],
     [{ preferences: { capture: "later" } }, "capture"],
     [{ preferences: { card: { authentication: "maybe" } } }, "authentication"],
     [{ preferences: { methodKinds: [] } }, "methodKinds"],
     [{ preferences: { methodKinds: ["bnpl"] } }, "methodKinds"],
     [{ preferences: { configIds: [] } }, "configIds"],
-    [{ preferences: { configIds: [""] } }, "configIds"],
     [{ preferences: { channel: "tv" } }, "channel"],
     [{ preferences: { config_ids: ["ppc_1"] } }, "config_ids"],
     [{ auto_capture: false }, "auto_capture"],
     [{ secure_mode: "auto" }, "secure_mode"],
-    [{ customer_id: "" }, "customer_id"],
+    [{ customer_id: 7 }, "customer_id"],
     [{ price_id: 7 }, "price_id"],
     [{ metadata: "x" }, "metadata"],
     [{ amount: 100, surprise: true }, "surprise"],
@@ -55,9 +53,11 @@ describe("payments.create params", () => {
     expectInvalid((c) => c.payments.create(params as never), fragment);
   });
 
-  test("rejects metadata with more than 100 keys", () => {
-    const metadata = Object.fromEntries(Array.from({ length: 101 }, (_, i) => [`k${i}`, i]));
-    expectInvalid((c) => c.payments.create({ amount: 100, metadata }), "100");
+  test("sets no metadata key limit the API does not have", async () => {
+    const { client, calls } = setup();
+    const metadata = Object.fromEntries(Array.from({ length: 150 }, (_, i) => [`k${i}`, i]));
+    await client.payments.create({ amount: 100, metadata });
+    expect(Object.keys((calls[0]?.body as { metadata: object }).metadata)).toHaveLength(150);
   });
 
   test("accepts exactly 100 metadata keys", async () => {
@@ -91,20 +91,19 @@ describe("payments.confirm params", () => {
 
   test.each([
     [{ ...valid, payment_method: { type: "card", data: { ...card, pan: 4111111111111111 } } }, "payment_method"],
-    [{ ...valid, payment_method: { type: "card", data: { ...card, cvv: "12" } } }, "payment_method"],
-    [{ ...valid, payment_method: { type: "card", data: { ...card, pan: "4111" } } }, "payment_method"],
+    [{ ...valid, payment_method: { type: "card", data: { name: "A", pan: "4111111111111111", month: "12" } } }, "payment_method"],
+    [{ ...valid, payment_method: { type: "card", data: { ...card, extra: true } } }, "payment_method"],
     [{ ...valid, payment_method: { type: "paypal", data: card } }, "payment_method"],
-    [{ ...valid, payment_method: { type: "wallet", data: card } }, "payment_method"],
     [{ ...valid, payment_method: { type: "wallet", data: { brand: "venmo" } } }, "payment_method"],
     [{ ...valid, payment_method: { type: "wallet", data: { brand: "cash_app_pay", cashtag: "x".repeat(22) } } }, "payment_method"],
     [{ ...valid, payment_method: { type: "crypto", data: { asset: "", network: "solana" } } }, "payment_method"],
     [{ ...valid, payment_method: { type: "crypto", data: { asset: "usdc", network: "x".repeat(33) } } }, "payment_method"],
     [{ ...valid, payment_method: { type: "card", hosted: false } }, "payment_method"],
     [{ ...valid, payment_method: { type: "wallet", hosted: true } }, "payment_method"],
-    [{ ...valid, payment_method: { id: "" } }, "payment_method"],
+    [{ ...valid, payment_method: { id: 5 } }, "payment_method"],
     [{ ...valid, payment_method: { id: "pm_1", type: "card" } }, "payment_method"],
     [{ ...valid, routing_strategy: { provider_identifier: "iyzico" } }, "routing_strategy"],
-    [{ ...valid, preferences: { card: {} } }, "authentication"],
+    [{ ...valid, preferences: { card: { authentication: "sometimes" } } }, "authentication"],
     [{ ...valid, preferences: { configIds: [] } }, "configIds"],
     [{ ...valid, preferences: { capture: "never" } }, "capture"],
     [{ ...valid, payer_identity: { ip_address: 5 } }, "payer_identity"],
@@ -115,7 +114,7 @@ describe("payments.confirm params", () => {
     expectInvalid((c) => c.payments.confirm("pay_1", params as never), fragment);
   });
 
-  // Same format rules as the API: 12 to 19 digits, spaces and dashes between them allowed (the API strips them).
+  // The contract leaves the PAN format to the API (it strips spaces and dashes), so the SDK sends it as given.
   test.each(["4111111111111111", "4111 1111 1111 1111", "4111-1111-1111-1111", "378282246310005"])("accepts pan %s", async (pan) => {
     const { client, calls } = setup();
     await client.payments.confirm("pay_1", { payment_method: { type: "card", data: { ...card, pan } } });
@@ -141,7 +140,7 @@ describe("other params", () => {
     [(c: HsrcpayClient) => c.payments.refund("pay_1", { overpay_return: "yes" as never }), "overpay_return"],
     [(c: HsrcpayClient) => c.payments.timeline("pay_1", { limit: 0 }), "limit"],
     [(c: HsrcpayClient) => c.payments.timeline("pay_1", { limit: 101 }), "limit"],
-    [(c: HsrcpayClient) => c.payments.timeline("pay_1", { starting_after: "" }), "starting_after"],
+    [(c: HsrcpayClient) => c.payments.timeline("pay_1", { starting_after: 3 as never }), "starting_after"],
     [(c: HsrcpayClient) => c.payments.list({ page: 0 }), "page"],
     [(c: HsrcpayClient) => c.payments.list({ limit: -1 }), "limit"],
     [(c: HsrcpayClient) => c.payments.list({ page: 1.5 }), "page"],
@@ -149,7 +148,8 @@ describe("other params", () => {
     [(c: HsrcpayClient) => c.payments.list({ unknown: 1 } as never), "unknown"],
     [(c: HsrcpayClient) => c.charges.list({ page: 0 }), "page"],
     [(c: HsrcpayClient) => c.charges.retrieve("ch_1", { include_attempt_details: "yes" as never }), "include_attempt_details"],
-    [(c: HsrcpayClient) => c.refunds.list({ payment_id: "" }), "payment_id"],
+    [(c: HsrcpayClient) => c.refunds.list({ search: "x".repeat(201) }), "search"],
+    [(c: HsrcpayClient) => c.refunds.list({ order_by: "status" as never }), "order_by"],
     [(c: HsrcpayClient) => c.refunds.list({ limit: 0 }), "limit"],
   ])("rejects bad params (%#)", (run, fragment) => {
     expectInvalid(run, fragment);

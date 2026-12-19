@@ -1,26 +1,26 @@
 /** Backend-shaped replies must satisfy both the backend DTO schemas and the SDK schemas (and vice versa). */
 import { describe, expect, test } from "bun:test";
 import {
-  CardAuthentication,
-  ChargeAttemptReason,
-  ChargeCustomerAction,
-  ChargeSchema,
-  ChargeStatus,
-  ConfirmedPaymentSchema,
+  ConfirmPaymentParamsPaymentMethod1Data2Brand,
+  CreatePaymentParamsPreferencesCapture,
+  CreatePaymentParamsPreferencesCardAuthentication,
+  CreatePaymentParamsPreferencesChannel,
+  CreatePaymentParamsPreferencesMethodKind,
+  CreatePaymentParamsPreferencesReuse,
   Currency,
   HsrcpayClient,
   HsrcpayResponseError,
-  PaymentCapture,
-  PaymentChannel,
-  PaymentReuse,
+  PaymentChargeAttemptReason,
+  PaymentChargeCustomerAction,
+  PaymentChargeSchema,
+  PaymentChargeStatus,
+  PaymentConfirmResultSchema,
+  PaymentRoutingOrigin,
   PaymentSchema,
   PaymentStatus,
   PaymentTimelineSchema,
-  PreferredMethodKind,
-  RefundReason,
+  RefundPaymentParamsReason,
   RefundSchema,
-  RoutingOrigin,
-  WalletInputBrand,
 } from "../../src";
 import { attempt, charge, confirmData, payment, refund, timelineEntry } from "../fixtures";
 import { routingPlan } from "../fixtures.payments";
@@ -46,23 +46,23 @@ describe("enum parity with the backend", () => {
   test.each([
     ["Currency", Currency, BACKEND_ENUMS.currency],
     ["PaymentStatus", PaymentStatus, BACKEND_ENUMS.paymentStatus],
-    ["ChargeStatus", ChargeStatus, BACKEND_ENUMS.chargeStatus],
-    ["RefundReason", RefundReason, BACKEND_ENUMS.refundReason],
-    ["ChargeAttemptReason", ChargeAttemptReason, BACKEND_ENUMS.chargeAttemptReason],
-    ["RoutingOrigin", RoutingOrigin, BACKEND_ENUMS.routingOrigin],
+    ["PaymentChargeStatus", PaymentChargeStatus, BACKEND_ENUMS.chargeStatus],
+    ["RefundPaymentParamsReason", RefundPaymentParamsReason, BACKEND_ENUMS.refundReason],
+    ["PaymentChargeAttemptReason", PaymentChargeAttemptReason, BACKEND_ENUMS.chargeAttemptReason],
+    ["PaymentRoutingOrigin", PaymentRoutingOrigin, BACKEND_ENUMS.routingOrigin],
   ] as const)("%s has exactly the backend values", (_name, sdk, backend) => {
     expect(Object.values(sdk).sort()).toEqual([...backend].sort());
     expect(Object.keys(sdk).sort()).toEqual(Object.values(sdk).sort());
   });
 
   test.each([
-    ["ChargeCustomerAction", ChargeCustomerAction, BACKEND_ENUMS.customerAction],
-    ["PreferredMethodKind", PreferredMethodKind, BACKEND_ENUMS.methodKind],
-    ["WalletInputBrand", WalletInputBrand, BACKEND_ENUMS.walletBrand],
-    ["PaymentCapture", PaymentCapture, BACKEND_ENUMS.capture],
-    ["CardAuthentication", CardAuthentication, BACKEND_ENUMS.cardAuthentication],
-    ["PaymentReuse", PaymentReuse, BACKEND_ENUMS.reuse],
-    ["PaymentChannel", PaymentChannel, BACKEND_ENUMS.channel],
+    ["PaymentChargeCustomerAction", PaymentChargeCustomerAction, BACKEND_ENUMS.customerAction],
+    ["CreatePaymentParamsPreferencesMethodKind", CreatePaymentParamsPreferencesMethodKind, BACKEND_ENUMS.methodKind],
+    ["ConfirmPaymentParamsPaymentMethod1Data2Brand", ConfirmPaymentParamsPaymentMethod1Data2Brand, BACKEND_ENUMS.walletBrand],
+    ["CreatePaymentParamsPreferencesCapture", CreatePaymentParamsPreferencesCapture, BACKEND_ENUMS.capture],
+    ["CreatePaymentParamsPreferencesCardAuthentication", CreatePaymentParamsPreferencesCardAuthentication, BACKEND_ENUMS.cardAuthentication],
+    ["CreatePaymentParamsPreferencesReuse", CreatePaymentParamsPreferencesReuse, BACKEND_ENUMS.reuse],
+    ["CreatePaymentParamsPreferencesChannel", CreatePaymentParamsPreferencesChannel, BACKEND_ENUMS.channel],
   ] as const)("%s has exactly the backend values", (_name, sdk, backend) => {
     expect(Object.values(sdk).sort()).toEqual([...backend].sort());
   });
@@ -97,9 +97,9 @@ describe("fixtures are valid backend payloads", () => {
     expect(PaymentSchema.safeParse(payment({ status })).success).toBe(true);
   });
 
-  test.each(Object.values(ChargeStatus))("charge status %s", (status) => {
+  test.each(Object.values(PaymentChargeStatus))("charge status %s", (status) => {
     expect(ChargeDtoSchema.safeParse(charge({ status })).success).toBe(true);
-    expect(ChargeSchema.safeParse(charge({ status })).success).toBe(true);
+    expect(PaymentChargeSchema.safeParse(charge({ status })).success).toBe(true);
   });
 
   test.each(Object.values(Currency))("currency %s", (currency) => {
@@ -111,20 +111,20 @@ describe("fixtures are valid backend payloads", () => {
     for (const sample of [payment(), payment({ status: "SUCCEEDED", charges: [charge()] }), payment({ installments: 3 })]) {
       expect(PaymentSchema.safeParse(sample).success).toBe(PaymentDtoSchema.safeParse(sample).success);
     }
-    expect(ConfirmedPaymentSchema.safeParse(confirmData()).success).toBe(true);
+    expect(PaymentConfirmResultSchema.safeParse(confirmData()).success).toBe(true);
     expect(PaymentTimelineSchema.safeParse({ entries: [timelineEntry()], has_more: true }).success).toBe(true);
   });
 
   test("unknown extra fields are tolerated (the API may add fields)", () => {
     expect(PaymentSchema.safeParse(payment({ brand_new_field: { a: 1 } })).success).toBe(true);
-    expect(ChargeSchema.safeParse(charge({ brand_new_field: true })).success).toBe(true);
+    expect(PaymentChargeSchema.safeParse(charge({ brand_new_field: true })).success).toBe(true);
   });
 
   test("a missing required field or a bad enum value is rejected", () => {
     const { id: _id, ...noId } = payment();
     expect(PaymentSchema.safeParse(noId).success).toBe(false);
     expect(PaymentSchema.safeParse(payment({ status: "MYSTERY" })).success).toBe(false);
-    expect(PaymentSchema.safeParse(payment({ currency: "JPY" })).success).toBe(false);
+    expect(PaymentSchema.safeParse(payment({ currency: "XYZ" })).success).toBe(false);
     expect(RefundSchema.safeParse(refund({ charge_id: undefined })).success).toBe(false);
   });
 });

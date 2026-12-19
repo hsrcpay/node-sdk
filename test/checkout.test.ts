@@ -33,9 +33,9 @@ describe("checkoutSessions (secret key)", () => {
     expect(calls[0]?.body).toEqual({ amount: 2500, currency: "TRY", url: "https://pay.example.com/c" });
   });
 
-  test("create with line items moves account_id to the query and Dates to ISO strings", async () => {
+  test("create with line items moves account_id to the query and sends expires_at as an ISO string", async () => {
     const { client, calls } = secret(ok(checkoutSession()));
-    const expires = new Date("2030-01-01T00:00:00.000Z");
+    const expires = new Date("2030-01-01T00:00:00.000Z").toISOString();
     await client.checkoutSessions.create({
       account_id: "acc_1",
       currency: "USD",
@@ -50,21 +50,28 @@ describe("checkoutSessions (secret key)", () => {
   });
 
   test.each([
-    [{ currency: "TRY" }, "line_items"],
-    [{ currency: "TRY", amount: 100 }, "line_items"],
-    [{ currency: "TRY", url: "https://x.test" }, "line_items"],
+    [{ currency: "XYZ", amount: 100 }, "currency"],
     [{ currency: "TRY", amount: 0, url: "https://x.test" }, "amount"],
     [{ currency: "TRY", amount: 100, url: "not a url" }, "url"],
     [{ amount: 100, url: "https://x.test" }, "currency"],
     [{ currency: "TRY", line_items: [] }, "line_items"],
     [{ currency: "TRY", line_items: [{ price_id: "p", quantity: 0 }] }, "line_items"],
-    [{ currency: "TRY", line_items: [{ price_id: "" }] }, "line_items"],
+    [{ currency: "TRY", line_items: [{ quantity: 1 }] }, "line_items"],
+    [{ currency: "TRY", line_items: [{ price_id: "p", quantity: 1.5 }] }, "line_items"],
     [{ currency: "TRY", line_items: [{ price_id: "p" }], success_url: "nope" }, "success_url"],
-    [{ currency: "TRY", line_items: [{ price_id: "p" }], expires_at: "tomorrow" }, "expires_at"],
+    [{ currency: "TRY", line_items: [{ price_id: "p" }], expires_at: new Date("2030-01-01T00:00:00.000Z") }, "expires_at"],
+    [{ currency: "TRY", line_items: [{ price_id: "p" }], cancel_url: "/cancel", return_url: "/r" }, "cancel_url"],
   ])("create rejects %j", (params, fragment) => {
     const { client, calls } = secret(ok(checkoutSession()));
     invalid(() => client.checkoutSessions.create(params as never), fragment);
     expect(calls).toHaveLength(0);
+  });
+
+  test("whether amount and url or line items are enough is left to the API", async () => {
+    const { client, calls } = secret(ok(checkoutSession()));
+    await client.checkoutSessions.create({ currency: "TRY" });
+    await client.checkoutSessions.create({ currency: "TRY", amount: 25.5 });
+    expect(calls.map((c) => c.body)).toEqual([{ currency: "TRY" }, { currency: "TRY", amount: 25.5 }]);
   });
 
   test("retrieve, list, update, expire", async () => {
@@ -111,15 +118,17 @@ describe("hosted checkout flow (publishable key)", () => {
     expect(calls[0]?.body).toEqual({ amount: 4000 });
   });
 
-  test.each([[0], [-5], [10.5]])("updateAmount rejects %p", (amount) => {
-    const { client } = publicClient(ok(checkoutSession()));
-    invalid(() => client.checkoutSessions.updateAmount("tok", { amount }), "amount");
+  test("updateAmount leaves the amount check to the API and refuses unknown keys", async () => {
+    const { client, calls } = publicClient(ok(checkoutSession()));
+    await client.checkoutSessions.updateAmount("tok", { amount: "4000" });
+    expect(calls[0]?.body).toEqual({ amount: "4000" });
+    invalid(() => client.checkoutSessions.updateAmount("tok", { amount: 1, currency: "TRY" } as never), "currency");
   });
 
   test("prepare creates the payment to confirm", async () => {
     const { client, calls } = publicClient(ok({ checkout_session: checkoutSession({ status: "PROCESSING" }), payment: payment() }));
     const prepared = await client.checkoutSessions.prepare("tok_abc", { payer: { name: "Ada", email: "ada@example.com", locale: "tr" } });
-    expect(prepared.payment.id).toBe("pay_1");
+    expect((prepared.payment as { id: string }).id).toBe("pay_1");
     expect(prepared.checkout_session.status).toBe("PROCESSING");
     expect(new URL(calls[0]!.url).pathname).toBe("/v1/checkout-sessions/token/tok_abc/prepare");
     expect(calls[0]?.body).toEqual({ payer: { name: "Ada", email: "ada@example.com", locale: "tr" } });

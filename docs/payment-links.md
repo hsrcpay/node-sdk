@@ -17,14 +17,15 @@ const link = await hsrcpay.paymentLinks.create({
   name: "Pro monthly",
   currency: "USD",
   amount_mode: "FIXED",
-  fixed_amount: 2900,
+  fixed_amount: "2900",
 });
 
 const checkout = await hsrcpay.paymentLinks.open(link.id);
 // Send the payer to checkout.redirect_url
 ```
 
-- Amounts are integers in minor units (`2900` is 29.00). The API reads them as decimal strings; the SDK sends them that way.
+- Amounts are integers in minor units (`2900` is 29.00), sent as decimal strings: the API reads them that way. The
+  contract leaves the request amount fields untyped, so the SDK passes them through unchanged. Replies carry numbers.
 - `amount_mode`: `FIXED` needs `fixed_amount`. `CUSTOMER_INPUT` needs `customer_input_min` or `customer_input_max` and
   rejects `fixed_amount`. `LINE_ITEMS` takes no amount fields.
 - `after_completion_type`: `REDIRECT` needs `after_completion_url`; `MESSAGE` needs `after_completion_message`.

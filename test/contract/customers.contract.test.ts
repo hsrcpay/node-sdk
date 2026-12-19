@@ -4,28 +4,28 @@
  */
 import { describe, expect, test } from "bun:test";
 import {
-  BankDebitScheme,
-  BankTransferRail,
-  CardFunding,
-  CardNetwork,
+  ConfirmPaymentParamsPaymentMethod1Data2Brand,
+  CreatePaymentParamsPreferencesMethodKind,
   CreditAdjustmentSchema,
   CreditLedgerEntrySchema,
   CreditLedgerEntryType,
   CustomerCreditBalanceSchema,
-  CustomerCreditReason,
+  CustomerCreditTransactionReason,
   CustomerCreditTransactionSchema,
-  CustomerCreditTransactionType,
-  EntitlementCheckCode,
+  EntitlementCheckResultCode,
   EntitlementCheckResultSchema,
   EntitlementGrantMode,
   EntitlementGrantSchema,
-  EntitlementSourceType,
   HsrcpayClient,
-  PaymentMethodKind,
+  ListCustomerCreditTransactionsParamsType,
   PaymentMethodSchema,
-  PaymentMethodStatus,
   ResolvedEntitlementSchema,
-  WalletBrand,
+  ResolvedEntitlementSourceType,
+  TransactionPaymentMethodDetails1Brand,
+  TransactionPaymentMethodDetails1Funding,
+  TransactionPaymentMethodDetails3Scheme,
+  TransactionPaymentMethodDetails4Rail,
+  TransactionPaymentMethodStatus,
 } from "../../src";
 import { allPaymentMethodKinds, cardPaymentMethod, cryptoPaymentMethod, walletPaymentMethod } from "../fixtures.customers";
 import {
@@ -76,18 +76,18 @@ const secret = (...replies: Parameters<typeof mockFetch>) => {
 
 describe("enum parity", () => {
   test.each([
-    ["PaymentMethodKind", PaymentMethodKind, CUSTOMERS_ENUMS.methodKind],
-    ["CardNetwork", CardNetwork, CUSTOMERS_ENUMS.cardNetwork],
-    ["CardFunding", CardFunding, CUSTOMERS_ENUMS.cardFunding],
-    ["WalletBrand", WalletBrand, CUSTOMERS_ENUMS.walletBrand],
-    ["BankDebitScheme", BankDebitScheme, CUSTOMERS_ENUMS.bankDebitScheme],
-    ["BankTransferRail", BankTransferRail, CUSTOMERS_ENUMS.bankTransferRail],
-    ["PaymentMethodStatus", PaymentMethodStatus, CUSTOMERS_ENUMS.paymentMethodStatus],
-    ["CustomerCreditTransactionType", CustomerCreditTransactionType, CUSTOMERS_ENUMS.creditTransactionType],
-    ["CustomerCreditReason", CustomerCreditReason, CUSTOMERS_ENUMS.creditReason],
+    ["CreatePaymentParamsPreferencesMethodKind", CreatePaymentParamsPreferencesMethodKind, CUSTOMERS_ENUMS.methodKind],
+    ["TransactionPaymentMethodDetails1Brand", TransactionPaymentMethodDetails1Brand, CUSTOMERS_ENUMS.cardNetwork],
+    ["TransactionPaymentMethodDetails1Funding", TransactionPaymentMethodDetails1Funding, CUSTOMERS_ENUMS.cardFunding],
+    ["ConfirmPaymentParamsPaymentMethod1Data2Brand", ConfirmPaymentParamsPaymentMethod1Data2Brand, CUSTOMERS_ENUMS.walletBrand],
+    ["TransactionPaymentMethodDetails3Scheme", TransactionPaymentMethodDetails3Scheme, CUSTOMERS_ENUMS.bankDebitScheme],
+    ["TransactionPaymentMethodDetails4Rail", TransactionPaymentMethodDetails4Rail, CUSTOMERS_ENUMS.bankTransferRail],
+    ["TransactionPaymentMethodStatus", TransactionPaymentMethodStatus, CUSTOMERS_ENUMS.paymentMethodStatus],
+    ["ListCustomerCreditTransactionsParamsType", ListCustomerCreditTransactionsParamsType, CUSTOMERS_ENUMS.creditTransactionType],
+    ["CustomerCreditTransactionReason", CustomerCreditTransactionReason, CUSTOMERS_ENUMS.creditReason],
     ["EntitlementGrantMode", EntitlementGrantMode, CUSTOMERS_ENUMS.grantMode],
-    ["EntitlementSourceType", EntitlementSourceType, CUSTOMERS_ENUMS.entitlementSourceType],
-    ["EntitlementCheckCode", EntitlementCheckCode, CUSTOMERS_ENUMS.entitlementCheckCode],
+    ["ResolvedEntitlementSourceType", ResolvedEntitlementSourceType, CUSTOMERS_ENUMS.entitlementSourceType],
+    ["EntitlementCheckResultCode", EntitlementCheckResultCode, CUSTOMERS_ENUMS.entitlementCheckCode],
     ["CreditLedgerEntryType", CreditLedgerEntryType, CUSTOMERS_ENUMS.creditLedgerEntryType],
   ] as const)("%s", (_name, sdk, backend) => {
     expect(Object.values(sdk).sort()).toEqual([...backend].sort());
@@ -211,7 +211,7 @@ describe("entitlement requests", () => {
       value: { type: "capacity", limit: 3 },
       mode: "replace",
       reason: "promo",
-      starts_at: new Date("2026-01-01T00:00:00Z"),
+      starts_at: "2026-01-01T00:00:00Z",
       expires_at: "2026-02-01T00:00:00Z",
     });
     await entitlements.grants.revoke("cus_1", "grant_1", { account_id: "acc_1" });

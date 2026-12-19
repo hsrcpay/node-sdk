@@ -1,5 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import { HsrcpayClient, HsrcpayPublicClient, HsrcpayResponseError, HsrcpayValidationError, RoutingExecutionStepSchema, RoutingPlanMetadataSchema } from "../src";
+import {
+  HsrcpayApiError,
+  HsrcpayBadRequestError,
+  HsrcpayClient,
+  HsrcpayPublicClient,
+  HsrcpayResponseError,
+  HsrcpayUnprocessableEntityError,
+  HsrcpayValidationError,
+  type Payment,
+} from "../src";
 import { attempt, card, charge, confirmData, payment, refund, timelineEntry } from "./fixtures";
 import * as fx from "./fixtures.payments";
 import { fail, mockFetch, ok, page, queryOf, type Reply } from "./helpers";
@@ -65,10 +74,18 @@ describe("payments.create", () => {
     expect(result.preferences.configIds).toEqual(["ppc_1", "ppc_2"]);
   });
 
-  test("manual capture with installments is refused before any request", () => {
+  test("manual capture with installments is checked by the API, which names the parameter", async () => {
+    const { client, calls } = setup(fail(400, "Installments need automatic capture", {}, { code: "validation_failed", param: "installments" }));
+    const error = (await client.payments.create({ installments: 3, preferences: { capture: "manual" } }).catch((e: unknown) => e)) as HsrcpayApiError;
+    expect(error).toBeInstanceOf(HsrcpayBadRequestError);
+    expect(error.param).toBe("installments");
+    expect(calls[0]?.body).toEqual({ installments: 3, preferences: { capture: "manual" } });
+  });
+
+  test("sends an automatic idempotency key", async () => {
     const { client, calls } = setup(ok(payment()));
-    invalid(() => client.payments.create({ installments: 3, preferences: { capture: "manual" } }), "capture");
-    expect(calls).toHaveLength(0);
+    await client.payments.create({ amount: 2500 });
+    expect(calls[0]?.headers["Idempotency-Key"]).toMatch(/^hsrc_/);
   });
 
   test("the removed auto_capture and secure_mode are refused", () => {
@@ -157,7 +174,7 @@ describe("payments.confirm", () => {
     const { client, calls } = setup(ok(confirmData()));
     await client.payments.confirm("pay_1", { payment_method });
     expect(calls[0]?.body).toEqual({ payment_method });
-    expect(calls[0]?.headers["Idempotency-Key"]).toBeUndefined();
+    expect(calls[0]?.headers["Idempotency-Key"]).toMatch(/^hsrc_/);
   });
 
   test.each([
@@ -173,17 +190,14 @@ describe("payments.confirm", () => {
   });
 
   test.each([
-    ["pan", ""],
-    ["pan", "4111"],
-    ["pan", "4111abcd11111111"],
-    ["pan", "4".repeat(20)],
-    ["month", "0"],
-    ["month", "13"],
-    ["year", "abc"],
-    ["year", "203"],
-    ["cvv", "12"],
-    ["cvv", "12a"],
-    ["cvv", "12345"],
+    ["name", undefined],
+    ["pan", undefined],
+    ["month", undefined],
+    ["year", undefined],
+    ["pan", 4111111111111111],
+    ["month", 12],
+    ["cvv", 123],
+    ["brand", "visa"],
   ])("rejects card %s = %p before sending", (field, value) => {
     const { client, calls } = setup(ok(confirmData()));
     invalid(() => client.payments.confirm("pay_1", { payment_method: { type: "card", data: { ...card, [field]: value } } }), "payment_method");
@@ -193,7 +207,7 @@ describe("payments.confirm", () => {
   test("parses the typed next action", async () => {
     const { client } = setup(ok(confirmData({ ok: false, paymentNextAction: fx.nextActions.pushTransfer })));
     const result = await client.payments.confirm("pay_1", { payment_method: { type: "crypto", data: { asset: "usdc", network: "solana" } } });
-    const next = result.confirmResult.paymentNextAction;
+    const next = result.confirmResult.paymentNextAction as Payment["next_action"];
     expect(next?.type).toBe("push_transfer");
     if (next?.type === "push_transfer") expect(next.amount).toBe("25.000000");
   });
@@ -246,10 +260,10 @@ describe("payments capture, cancel, refund, accept, methods, timeline", () => {
     expect(calls[0]?.body).toBeUndefined();
   });
 
-  test("accept is not retried on 503", async () => {
-    const { client, calls } = setup(fail(503, "down"), ok(payment()));
-    await expect(client.payments.accept("pay_1", { idempotencyKey: "k" })).rejects.toThrow("down");
-    expect(calls).toHaveLength(1);
+  test("accept is retried on 503 with the same idempotency key", async () => {
+    const { client, calls } = setup(fail(503, "down"), ok(payment({ status: "SUCCEEDED" })));
+    expect((await client.payments.accept("pay_1", { idempotencyKey: "k" })).status).toBe("SUCCEEDED");
+    expect(calls.map((c) => c.headers["Idempotency-Key"])).toEqual(["k", "k"]);
   });
 
   test("methods lists the available methods", async () => {
@@ -293,11 +307,18 @@ describe("public payments", () => {
     expect(calls[0]?.headers.Authorization).toBe("Bearer pk_test_k");
   });
 
-  test("confirm sends a hosted card and retries only with a key", async () => {
+  test("confirm sends a hosted card and retries with the same key", async () => {
     const { client, calls } = publicSetup(fail(503, "down"), ok(confirmData()));
     await client.payments.confirm("pay_1", { payment_method: { type: "card", hosted: true } }, { idempotencyKey: "k1" });
     expect(calls).toHaveLength(2);
     expect(calls[1]?.body).toEqual({ payment_method: { type: "card", hosted: true } });
+    expect(calls[1]?.headers["Idempotency-Key"]).toBe("k1");
+  });
+
+  test("the public client does not expose the secret-key operations", () => {
+    const { client } = publicSetup(ok(payment()));
+    const surface = client.payments as unknown as Record<string, unknown>;
+    for (const name of ["create", "list", "capture", "cancel", "refund", "accept"]) expect(surface[name]).toBeUndefined();
   });
 
   test("retrieve and timeline", async () => {
@@ -354,7 +375,8 @@ describe("transactions", () => {
   test("retrieve gets the payment context by payment id", async () => {
     const { client, calls } = setup(ok(fx.transaction()));
     const result = await client.transactions.retrieve("pay_1");
-    expect(result.payment.preferences.capture).toBe("automatic");
+    expect(result.payment.routing_origin).toBe("AUTOPILOT");
+    expect(result.payment.charges).toHaveLength(1);
     expect(result.payment_methods[0]?.method_key).toBe("card:visa");
     expect(result.payment_provider_configs[0]?.provider_identifier).toBe("iyzico");
     expect(result.payment_providers[0]?.identifier).toBe("iyzico");
@@ -364,7 +386,7 @@ describe("transactions", () => {
 
   test("rejects an empty payment id before sending", () => {
     const { client, calls } = setup(ok(fx.transaction()));
-    invalid(() => client.transactions.retrieve(""), "paymentId");
+    invalid(() => client.transactions.retrieve(""), "transactionId");
     expect(calls).toHaveLength(0);
   });
 
@@ -399,13 +421,13 @@ describe("routing plans", () => {
     });
   });
 
-  test("retrieve gets one plan; the steps and metadata parse with the exported schemas", async () => {
-    const { client, calls } = setup(ok(fx.routingPlan({ routing_origin: "PINNED" })));
+  test("retrieve gets one plan with its stored steps and metadata as sent", async () => {
+    const fixture = fx.routingPlan({ routing_origin: "PINNED" });
+    const { client, calls } = setup(ok(fixture));
     const plan = await client.routingPlans.retrieve("rp_1", { include_payment: true });
     expect(plan.routing_origin).toBe("PINNED");
-    const steps = RoutingExecutionStepSchema.array().parse(plan.candidates);
-    expect(steps[1]?.preconditions).toEqual(["after_three_ds_unavailable"]);
-    expect(RoutingPlanMetadataSchema.parse(plan.metadata).rejected[0]?.reason).toBe("currency_unsupported");
+    expect(plan.candidates).toEqual(fixture.candidates);
+    expect(plan.metadata).toEqual(fixture.metadata);
     expect(calls[0]?.url).toBe("http://api.test/v1/routing-plans/rp_1?include_payment=true");
   });
 
@@ -424,58 +446,24 @@ describe("routing plans", () => {
 });
 
 describe("routing policy", () => {
-  const rules = [
-    {
-      when: { methodKinds: ["card" as const], currencies: ["TRY" as const], amountMinor: { min: 1000, max: "500000" }, cardCountries: ["TR" as const] },
-      then: { configIds: ["ppc_1", "ppc_2"], strategy: "weighted" as const, weights: { ppc_1: 70, ppc_2: 30 } },
-    },
-    { then: { configIds: ["ppc_3"], strategy: "ordered" as const } },
-  ];
+  const document = fx.routingPolicyDocument();
 
-  test("retrieve returns the active policy", async () => {
-    const { client, calls } = setup(ok(fx.routingPolicy()));
-    const policy = await client.routingPolicy.retrieve({ account_id: "acc_1" });
-    expect(policy?.rules[0]?.then.strategy).toBe("weighted");
-    expect(policy?.rules[0]?.when.amountMinor?.min).toBe("1000");
+  test("retrieve returns the active policy, the draft and its findings", async () => {
+    const { client, calls } = setup(ok(fx.routingPolicyState()));
+    const state = await client.routingPolicy.retrieve({ account_id: "acc_1" });
+    expect(state.active?.version).toBe(3);
+    expect(state.active?.document).toEqual(document);
+    expect(state.draft?.version).toBeNull();
+    expect(state.draft_validation?.warnings[0]?.code).toBe("catch_all_not_last");
     expect(calls[0]?.method).toBe("GET");
     expect(calls[0]?.url).toBe("http://api.test/v1/routing-policy?account_id=acc_1");
   });
 
-  test("retrieve returns null on autopilot", async () => {
-    const { client } = setup(ok(null));
-    expect(await client.routingPolicy.retrieve()).toBeNull();
-  });
-
-  test("save puts the rules and the layout, account_id in the query", async () => {
-    const { client, calls } = setup(ok(fx.savedRoutingPolicy()));
-    const result = await client.routingPolicy.save({ rules, layout: { nodes: [] }, account_id: "acc_1" });
-    expect(result.policy.version).toBe(3);
-    expect(result.warnings[0]?.code).toBe("catch_all_not_last");
-    expect(calls[0]?.method).toBe("PUT");
-    expect(calls[0]?.url).toBe("http://api.test/v1/routing-policy?account_id=acc_1");
-    expect(calls[0]?.body).toEqual({ rules, layout: { nodes: [] } });
-  });
-
-  test("save is sent once by default: every PUT writes a new version", async () => {
-    const { client, calls } = setup(fail(503, "down"), ok(fx.savedRoutingPolicy()));
-    await expect(client.routingPolicy.save({ rules })).rejects.toThrow("down");
-    expect(calls).toHaveLength(1);
-  });
-
-  test("save retries when the caller asks for it", async () => {
-    const { client, calls } = setup(fail(503, "down"), ok(fx.savedRoutingPolicy()));
-    await client.routingPolicy.save({ rules }, { maxRetries: 1 });
-    expect(calls).toHaveLength(2);
-  });
-
-  test("save refuses rules the API would reject", () => {
-    const { client, calls } = setup(ok(fx.savedRoutingPolicy()));
-    invalid(() => client.routingPolicy.save({ rules: [{ then: { configIds: [], strategy: "ordered" } }] }), "configIds");
-    invalid(() => client.routingPolicy.save({ rules: [{ then: { configIds: ["a"], strategy: "random" as never } }] }), "strategy");
-    invalid(() => client.routingPolicy.save({ rules: [{ when: { amountMinor: { min: -1 } }, then: { configIds: ["a"], strategy: "ordered" } }] }), "amountMinor");
-    invalid(() => client.routingPolicy.save({ rules: [{ when: { method_kinds: ["card"] } as never, then: { configIds: ["a"], strategy: "ordered" } }] }), "method_kinds");
-    invalid(() => client.routingPolicy.save({ rules: [{ then: { configIds: ["a"], strategy: "weighted", weights: { a: -1 } } }] }), "weights");
-    expect(calls).toHaveLength(0);
+  test("retrieve on autopilot has no active policy", async () => {
+    const { client } = setup(ok(fx.routingPolicyState({ active: null, draft: null, draft_validation: null })));
+    const state = await client.routingPolicy.retrieve();
+    expect(state.active).toBeNull();
+    expect(state.draft).toBeNull();
   });
 
   test("disable deletes and reports what was archived", async () => {
@@ -488,42 +476,120 @@ describe("routing policy", () => {
     ]);
   });
 
-  test("simulate posts the sample and candidate rules", async () => {
+  test("validate posts the document and returns the findings without storing anything", async () => {
+    const { client, calls } = setup(ok({ errors: [fx.routingPolicyFinding({ code: "unknown_config", path: "rules[0].route.steps[1]" })], warnings: [] }));
+    const result = await client.routingPolicy.validate({ document, account_id: "acc_1" });
+    expect(result.errors[0]?.code).toBe("unknown_config");
+    expect(calls[0]?.method).toBe("POST");
+    expect(calls[0]?.url).toBe("http://api.test/v1/routing-policy/validate?account_id=acc_1");
+    expect(calls[0]?.body).toEqual({ document });
+  });
+
+  test("simulate posts the sample, the source and the outcomes", async () => {
     const { client, calls } = setup(ok(fx.routingSimulation()));
-    const sample = {
-      amount_minor: "15900",
-      currency: "TRY" as const,
-      method: { kind: "card" as const, brand: "troy" as const, acceptance_networks: ["discover" as const], country: "TR" as const, bin: "979200", three_ds: "enrolled" as const },
-      customer_country: "TR" as const,
-      installments: 3,
-      preferences: { card_authentication: "automatic" as const, config_ids: ["ppc_1"] },
-      metadata: { channel: "web" },
-      seed: 42,
-    };
-    const result = await client.routingPolicy.simulate({ sample, rules, account_id: "acc_1" });
-    expect(result.routing_origin).toBe("policy");
-    expect(result.steps[0]?.configId).toBe("ppc_1");
-    expect(result.rejected[0]?.configId).toBe("ppc_3");
+    const sample = fx.routingSample();
+    const result = await client.routingPolicy.simulate({ sample, source: "draft", outcomes: ["soft_decline", "success"], account_id: "acc_1" });
+    expect(result.matched_rule_id).toBe("rule_tr_cards");
+    expect(result.steps[0]?.config_id).toBe("ppc_1");
+    expect(result.rejected[0]?.config_id).toBe("ppc_3");
+    expect(result.cascade.map((c) => c.decision)).toEqual(["next", "stop"]);
     expect(calls[0]?.method).toBe("POST");
     expect(calls[0]?.url).toBe("http://api.test/v1/routing-policy/simulate?account_id=acc_1");
-    expect(calls[0]?.body).toEqual({ sample, rules });
+    expect(calls[0]?.body).toEqual({ sample, source: "draft", outcomes: ["soft_decline", "success"] });
   });
 
-  test("simulate takes crypto and method-key samples", async () => {
-    const { client, calls } = setup(ok(fx.routingSimulation({ policy_source: "active", routing_origin: "autopilot" })));
-    await client.routingPolicy.simulate({ sample: { amount_minor: 100, currency: "USD", method: { kind: "crypto", asset: "usdc", network: "solana" } } });
-    await client.routingPolicy.simulate({ sample: { amount_minor: 100, currency: "USD", method: { kind: "wallet", method_key: "wallet:cash_app_pay" } } });
-    expect(calls[1]?.body).toEqual({ sample: { amount_minor: 100, currency: "USD", method: { kind: "wallet", method_key: "wallet:cash_app_pay" } } });
+  test("simulate a document that is not stored, and a blocked route", async () => {
+    const blocked = fx.routingSimulation({ policy_source: "document", route_kind: "block", blocked: { reason: "not offered" }, steps: [], cascade: [] });
+    const { client, calls } = setup(ok(blocked));
+    const sample = { amount_minor: 100, currency: "USD", method: { kind: "crypto", asset: "usdc", network: "solana" } };
+    const result = await client.routingPolicy.simulate({ sample, source: "document", document });
+    expect(result.blocked?.reason).toBe("not offered");
+    expect(calls[0]?.body).toEqual({ sample, source: "document", document });
   });
 
-  test("simulate refuses a bad sample", () => {
+  test("simulate refuses a missing source, an unknown outcome and more than 20 outcomes", () => {
     const { client, calls } = setup(ok(fx.routingSimulation()));
-    const base = { amount_minor: 100, currency: "USD" as const };
-    invalid(() => client.routingPolicy.simulate({ sample: { ...base, method: { kind: "card", brand: "visa", bin: "41x" } } }), "bin");
-    invalid(() => client.routingPolicy.simulate({ sample: { ...base, method: { kind: "crypto", asset: "USDC", network: "solana" } } }), "asset");
-    invalid(() => client.routingPolicy.simulate({ sample: { ...base, method: { kind: "card", brand: "visa" }, seed: 2 ** 32 } }), "seed");
-    invalid(() => client.routingPolicy.simulate({ sample: { ...base, method: { kind: "card", brand: "visa" }, amountMinor: 1 } as never }), "amountMinor");
+    const sample = fx.routingSample();
+    invalid(() => client.routingPolicy.simulate({ sample } as never), "source");
+    invalid(() => client.routingPolicy.simulate({ sample, source: "candidate" as never }), "source");
+    invalid(() => client.routingPolicy.simulate({ sample, source: "draft", outcomes: ["timeout" as never] }), "outcomes");
+    invalid(() => client.routingPolicy.simulate({ sample, source: "draft", outcomes: Array(21).fill("success") }), "outcomes");
+    invalid(() => client.routingPolicy.simulate({ sample, source: "draft", rules: [] } as never), "rules");
     expect(calls).toHaveLength(0);
+  });
+
+  test("replay compares the rule hits of the active policy and the draft", async () => {
+    const { client, calls } = setup(ok(fx.routingReplay()));
+    const result = await client.routingPolicy.replay({ days: 7 });
+    expect(result.changed).toBe(4);
+    expect(result.draft_rule_hits.rule_new).toBe(4);
+    expect(calls[0]?.method).toBe("POST");
+    expect(calls[0]?.url).toBe("http://api.test/v1/routing-policy/replay");
+    expect(calls[0]?.body).toEqual({ days: 7 });
+    invalid(() => client.routingPolicy.replay({ days: 91 }), "days");
+  });
+
+  test("draft.save puts the document and the layout, account_id in the query", async () => {
+    const { client, calls } = setup(ok(fx.routingPolicyDraft()));
+    const layout = { rule_tr_cards: { x: 120, y: 40 } };
+    const result = await client.routingPolicy.draft.save({ document, layout, account_id: "acc_1" });
+    expect(result.draft.status).toBe("draft");
+    expect(result.validation.warnings[0]?.code).toBe("catch_all_not_last");
+    expect(calls[0]?.method).toBe("PUT");
+    expect(calls[0]?.url).toBe("http://api.test/v1/routing-policy/draft?account_id=acc_1");
+    expect(calls[0]?.body).toEqual({ document, layout });
+    expect(calls[0]?.headers["Idempotency-Key"]).toBeUndefined();
+  });
+
+  test("draft.save can clear the layout", async () => {
+    const { client, calls } = setup(ok(fx.routingPolicyDraft()));
+    await client.routingPolicy.draft.save({ document, layout: null });
+    expect(calls[0]?.body).toEqual({ document, layout: null });
+  });
+
+  test("draft.save is sent once by default", async () => {
+    const { client, calls } = setup(fail(503, "down"), ok(fx.routingPolicyDraft()));
+    await expect(client.routingPolicy.draft.save({ document })).rejects.toThrow("down");
+    expect(calls).toHaveLength(1);
+  });
+
+  test("draft.save refuses a document that is not an object and a bad layout", () => {
+    const { client, calls } = setup(ok(fx.routingPolicyDraft()));
+    invalid(() => client.routingPolicy.draft.save({ document: [] as never }), "document");
+    invalid(() => client.routingPolicy.draft.save({ document, layout: { a: { x: 1 } } as never }), "layout");
+    invalid(() => client.routingPolicy.draft.save({ rules: [] } as never), "document");
+    expect(calls).toHaveLength(0);
+  });
+
+  test("draft.discard, draft.diff and draft.publish", async () => {
+    const { client, calls } = setup(ok(null), ok(fx.routingPolicyDiff()), ok(fx.routingPolicyPublished()));
+    await client.routingPolicy.draft.discard({ account_id: "acc_1" });
+    const diff = await client.routingPolicy.draft.diff();
+    expect(diff.changed[0]?.fields).toEqual(["when", "route"]);
+    const published = await client.routingPolicy.draft.publish({ document_hash: "sha256:def", acknowledge_failing_tests: true });
+    expect(published.policy.version).toBe(4);
+    expect(published.diff.added[0]?.id).toBe("rule_new");
+    expect(calls.map((c) => [c.method, c.url])).toEqual([
+      ["DELETE", "http://api.test/v1/routing-policy/draft?account_id=acc_1"],
+      ["GET", "http://api.test/v1/routing-policy/draft/diff"],
+      ["POST", "http://api.test/v1/routing-policy/draft/publish"],
+    ]);
+    expect(calls[2]?.body).toEqual({ document_hash: "sha256:def", acknowledge_failing_tests: true });
+    expect(calls[2]?.headers["Idempotency-Key"]).toMatch(/^hsrc_/);
+  });
+
+  test("draft.publish requires the document hash", () => {
+    const { client, calls } = setup(ok(fx.routingPolicyPublished()));
+    invalid(() => client.routingPolicy.draft.publish({ document_hash: "" }), "document_hash");
+    invalid(() => client.routingPolicy.draft.publish({} as never), "document_hash");
+    expect(calls).toHaveLength(0);
+  });
+
+  test("a publish refused for failing tests surfaces the 422 code", async () => {
+    const { client } = setup(fail(422, "Routing tests failed", {}, { code: "routing_policy_tests_failed" }));
+    const error = (await client.routingPolicy.draft.publish({ document_hash: "h" }).catch((e: unknown) => e)) as HsrcpayApiError;
+    expect(error).toBeInstanceOf(HsrcpayUnprocessableEntityError);
+    expect(error.errorCode).toBe("routing_policy_tests_failed");
   });
 
   test("versions.list pages the history", async () => {
@@ -534,11 +600,55 @@ describe("routing policy", () => {
     expect(queryOf(calls[0]!.url)).toEqual({ account_id: "acc_1", page: "1", limit: "10" });
   });
 
-  test("versions.retrieve gets one version with its rules", async () => {
+  test("versions.retrieve gets one version with its document", async () => {
     const { client, calls } = setup(ok(fx.routingPolicy({ status: "archived" })));
     const result = await client.routingPolicy.versions.retrieve("rpol/0", { account_id: "acc_1" });
     expect(result.status).toBe("archived");
+    expect(result.document).toEqual(document);
     expect(calls[0]?.url).toBe("http://api.test/v1/routing-policy/versions/rpol%2F0?account_id=acc_1");
     invalid(() => client.routingPolicy.versions.retrieve(""), "versionId");
+  });
+
+  test("versions.diff and versions.restore", async () => {
+    const { client, calls } = setup(ok(fx.routingPolicyDiff({ base_version: 2 })), ok(fx.routingPolicyDraft()));
+    expect((await client.routingPolicy.versions.diff("rpol_1")).base_version).toBe(2);
+    expect((await client.routingPolicy.versions.restore("rpol_1", { account_id: "acc_1" })).draft.status).toBe("draft");
+    expect(calls.map((c) => [c.method, c.url])).toEqual([
+      ["GET", "http://api.test/v1/routing-policy/versions/rpol_1/diff"],
+      ["POST", "http://api.test/v1/routing-policy/versions/rpol_1/restore?account_id=acc_1"],
+    ]);
+    expect(calls[1]?.body).toBeUndefined();
+  });
+
+  test("testCases: list, create, update, delete and run", async () => {
+    const { client, calls } = setup(ok([fx.routingTestCase()]), ok(fx.routingTestCase()), ok(fx.routingTestCase({ name: "renamed" })), ok(null), ok(fx.routingTestRun()));
+    const sample = fx.routingSample();
+    const expectation = { matched_rule_id: "rule_tr_cards", first_config_id: "ppc_1" };
+    expect((await client.routingPolicy.testCases.list())[0]?.expect.first_config_id).toBe("ppc_1");
+    await client.routingPolicy.testCases.create({ name: "TR card goes to iyzico", sample, expect: expectation, account_id: "acc_1" });
+    expect((await client.routingPolicy.testCases.update("rtc_1", { name: "renamed", sample, expect: { blocked: false } })).name).toBe("renamed");
+    await client.routingPolicy.testCases.delete("rtc_1");
+    const run = await client.routingPolicy.testCases.run({ source: "draft" });
+    expect(run.failed).toBe(1);
+    expect(run.results[1]?.mismatches).toEqual(["matched_rule_id", "blocked"]);
+    expect(calls.map((c) => [c.method, c.url])).toEqual([
+      ["GET", "http://api.test/v1/routing-policy/test-cases"],
+      ["POST", "http://api.test/v1/routing-policy/test-cases?account_id=acc_1"],
+      ["PUT", "http://api.test/v1/routing-policy/test-cases/rtc_1"],
+      ["DELETE", "http://api.test/v1/routing-policy/test-cases/rtc_1"],
+      ["POST", "http://api.test/v1/routing-policy/test-cases/run"],
+    ]);
+    expect(calls[1]?.body).toEqual({ name: "TR card goes to iyzico", sample, expect: expectation });
+    expect(calls[4]?.body).toEqual({ source: "draft" });
+  });
+
+  test("testCases refuse a name over 80 characters and an unknown expectation key", () => {
+    const { client, calls } = setup(ok(fx.routingTestCase()));
+    const sample = fx.routingSample();
+    invalid(() => client.routingPolicy.testCases.create({ name: "x".repeat(81), sample, expect: {} }), "name");
+    invalid(() => client.routingPolicy.testCases.create({ name: "", sample, expect: {} }), "name");
+    invalid(() => client.routingPolicy.testCases.create({ name: "a", sample, expect: { route_kind: "steps" } as never }), "expect");
+    invalid(() => client.routingPolicy.testCases.run({ source: "document" as never }), "source");
+    expect(calls).toHaveLength(0);
   });
 });

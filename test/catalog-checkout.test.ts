@@ -1,10 +1,17 @@
 import { describe, expect, test } from "bun:test";
-import { HsrcpayClient, HsrcpayPublicClient, HsrcpayResponseError, HsrcpayValidationError } from "../src";
+import {
+  HsrcpayApiError,
+  HsrcpayBadRequestError,
+  HsrcpayClient,
+  HsrcpayPublicClient,
+  HsrcpayResponseError,
+  HsrcpayValidationError,
+} from "../src";
 import { feature } from "./fixtures.entitlements";
 import { paymentLink } from "./fixtures.account";
 import { hostedCheckoutSession, paymentLinkCustomField, paymentLinkLineItem } from "./fixtures.catalog-checkout";
 import { checkoutSession, product } from "./fixtures.more";
-import { mockFetch, ok, page } from "./helpers";
+import { fail, mockFetch, ok, page } from "./helpers";
 
 const options = (fetch: ReturnType<typeof mockFetch>["fetch"]) => ({ baseUrl: "http://api.test", fetch, validateResponses: true });
 
@@ -77,56 +84,55 @@ describe("checkout amounts", () => {
     expect(calls[0]?.body).toEqual({ amount: 2500, currency: "TRY", url: "https://pay.example.com/c" });
   });
 
-  test.each([[25.5], [0], [-1]])("create rejects amount %p", (amount) => {
+  test("create sends a fractional amount as given: the contract types it as a number", async () => {
+    const { client, calls } = secret(ok(checkoutSession(), 201));
+    await client.checkoutSessions.create({ amount: 25.5, currency: "TRY" });
+    expect(calls[0]?.body).toEqual({ amount: 25.5, currency: "TRY" });
+  });
+
+  test.each([[0], [-1]])("create rejects amount %p", (amount) => {
     const { client, calls } = secret(ok(checkoutSession()));
     invalid(() => client.checkoutSessions.create({ amount, currency: "TRY", url: "https://pay.example.com/c" }), "amount");
     expect(calls).toHaveLength(0);
   });
 
-  test("updateAmount keeps refusing 0: the API requires a positive amount", () => {
-    const { client, calls } = publicClient(ok(hostedCheckoutSession()));
-    invalid(() => client.checkoutSessions.updateAmount("tok", { amount: 0 }), "amount");
-    expect(calls).toHaveLength(0);
+  test("updateAmount leaves the amount check to the API, which refuses 0", async () => {
+    const { client, calls } = publicClient(fail(400, "Amount must be positive", {}, { code: "validation_failed", param: "amount" }));
+    const error = (await client.checkoutSessions.updateAmount("tok", { amount: 0 }).catch((e: unknown) => e)) as HsrcpayApiError;
+    expect(error).toBeInstanceOf(HsrcpayBadRequestError);
+    expect(error.param).toBe("amount");
+    expect(calls[0]?.body).toEqual({ amount: 0 });
   });
 });
 
-describe("product field rules follow the API", () => {
-  test("images and text fields are trimmed like the API trims them", async () => {
+describe("product fields", () => {
+  test("images and text fields are sent as given; the API trims them", async () => {
     const { client, calls } = secret(ok(product(), 201));
-    await client.products.create({
+    const params = {
       name: "Pro",
       images: ["  https://cdn.example.com/a.png  ", "HTTPS://cdn.example.com/b.png"],
       statement_descriptor: `  ${"A".repeat(22)}  `,
       unit_label: " seat ",
-    });
-    expect(calls[0]?.body).toEqual({
-      name: "Pro",
-      images: ["https://cdn.example.com/a.png", "HTTPS://cdn.example.com/b.png"],
-      statement_descriptor: "A".repeat(22),
-      unit_label: "seat",
-    });
+    };
+    await client.products.create(params);
+    expect(calls[0]?.body).toEqual(params);
   });
 
-  test.each([
-    ["http://cdn.example.com/a.png"],
-    ["https://user:pw@cdn.example.com/a.png"],
-    ["not a url"],
-    [`https://cdn.example.com/${"a".repeat(2048)}`],
-  ])("an image %s is refused", (image) => {
+  test.each([[[1]], ["https://cdn.example.com/a.png"], [[null]]])("images %j is refused: it must be a list of strings", (images) => {
     const { client, calls } = secret(ok(product()));
-    invalid(() => client.products.update("prod_1", { images: [image] }), "images");
+    invalid(() => client.products.update("prod_1", { images } as never), "images");
     expect(calls).toHaveLength(0);
   });
 });
 
 describe("feature metadata", () => {
-  test("has no key limit on the client, as on the API", async () => {
-    const metadata = Object.fromEntries(Array.from({ length: 150 }, (_, i) => [`k${i}`, { nested: i }]));
+  test("nested values are sent as given", async () => {
+    const metadata = { plan: { tier: "pro" }, seats: 3 };
     const { client, calls } = secret(ok(feature({ metadata })), ok(feature({ metadata })));
     await client.features.create({ lookup_key: "seats", name: "Seats", type: "capacity", unit_label: "seat", metadata });
     await client.features.update("feat_1", { metadata });
-    expect(Object.keys((calls[0]?.body as { metadata: object }).metadata)).toHaveLength(150);
-    expect(calls[1]).toMatchObject({ method: "PATCH", url: "http://api.test/v1/features/feat_1" });
+    expect((calls[0]?.body as { metadata: object }).metadata).toEqual(metadata);
+    expect(calls[1]).toMatchObject({ method: "PATCH", url: "http://api.test/v1/features/feat_1", body: { metadata } });
   });
 });
 

@@ -8,6 +8,9 @@ The official Node.js and TypeScript SDK for [HSRCPay](https://hsrcpay.com): paym
 hosted checkout, payment links, subscriptions, invoices, entitlements and usage metering, webhooks and account settings,
 with fully typed requests and responses.
 
+This release targets HSRCPay API version `2026-12-19`, sent on every request as the `Hsrcpay-Version` header. The
+package follows semver; the API version is pinned per release.
+
 ## Install
 
 ```sh
@@ -46,30 +49,32 @@ Amounts are integers in minor units (`2500` is 25.00). Keys starting with `sk_te
 | `charges`, `refunds` | `retrieve`, `list` |
 | `transactions` | `retrieve` |
 | `routingPlans` | `list`, `retrieve` |
-| `routingPolicy` (+ `versions`) | `retrieve`, `save`, `disable`, `simulate`; `versions.list`, `versions.retrieve` |
+| `routingPolicy` (+ `draft`, `versions`, `testCases`) | `retrieve`, `disable`, `validate`, `simulate`, `replay`; `draft.save`, `discard`, `diff`, `publish`; `versions.list`, `retrieve`, `diff`, `restore`; `testCases.list`, `create`, `update`, `delete`, `run` |
 | `disputes` | `list`, `retrieve`, `update`, `accept`, `createTest`, `closeTest` |
 | `paymentMethods` | `list`, `retrieve`, `create`, `delete`, `attach`, `detach` |
 | `paymentProviders` | `list`, `retrieve` |
 | `paymentProviderConfigs` (+ `feeRules`) | `list`, `create`, `retrieve`, `update`, `delete`, `routing`; `feeRules.list`, `create`, `update`, `delete`, `options` |
-| `customers` (+ `addresses`, `credits`, `entitlements`) | `create`, `retrieve`, `list`, `update`, `delete`; `addresses.create`, `update`, `markPrimary`, `delete`; `credits.balance`, `transactions`, `issue`, `apply`, `adjust`; `entitlements.active`, `grants.*`, `creditLedger.*` |
-| `products` (+ `prices`, `features`) and `prices` | `create`, `retrieve`, `list`, `update`, `updateStatus`, `delete`, `usage`; `features.list`, `set`, `remove` |
+| `customers` (+ `addresses`, `pendingInvoiceItems`, `credits`, `entitlements`) | `create`, `retrieve`, `list`, `update`, `delete`; `addresses.create`, `update`, `markPrimary`, `delete`; `pendingInvoiceItems.list`, `add`, `invoice`, `void`; `credits.balance`, `transactions`, `issue`, `apply`, `adjust`; `entitlements.active`, `grants.list`, `create`, `revoke`, `creditLedger.list`, `adjust` |
+| `products` (+ `prices`, `features`) | `create`, `retrieve`, `list`, `update`, `updateStatus`, `delete`, `usage`; `prices.list`, `create`, `retrieve`, `update`, `updateStatus`, `delete`; `features.list`, `set`, `remove` |
+| `prices` | `list`, `retrieve` |
 | `checkoutSessions` | `create`, `retrieve`, `list`, `update`, `expire`, `search` |
 | `paymentLinks` | `create`, `retrieve`, `list`, `update`, `archive`, `open`, `stats` |
-| `subscriptions` (+ `changes`) | `create`, `retrieve`, `list`, `update`, `cancel`, `resume`; `changes.list`, `preview`, `schedule`, `cancel` |
-| `invoices` (+ `lines`) | `create`, `retrieve`, `list`, `update`, `delete`, `finalize`, `markPaid`, `markUncollectible`, `void`; `lines.add`, `update`, `remove` |
+| `subscriptions` (+ `changes`) | `create`, `retrieve`, `list`, `update`, `cancel`, `resume`, `extendTrial`, `retryPayment`, `sendReminder`, `stats`; `changes.list`, `preview`, `schedule`, `cancel` |
+| `invoices` (+ `lines`) | `create`, `retrieve`, `list`, `update`, `delete`, `finalize`, `markPaid`, `markUncollectible`, `void`, `pay`, `summary`; `lines.add`, `update`, `remove` |
 | `billingSettings` | `retrieve`, `update` |
 | `features` | `create`, `list`, `retrieve`, `update`, `archive` |
 | `entitlements` | `check` |
 | `meters`, `meterEvents` | `create`, `list`, `retrieve`, `update`, `deactivate`, `reactivate`, `eventSummaries`; `meterEvents.ingest` |
-| `account` (+ `settings`, `activity`) | `retrieve`, `update`; `settings.retrieve`, `update`, `audit`; `activity.list`, `retrieve` |
-| `webhooks` (+ `deliveries`) | `list`, `create`, `retrieve`, `update`, `delete`, `secret`; `deliveries.list`, `retrieve` |
-| `reports` | `paymentsSummary`, `export` |
+| `account` (+ `settings`, `activity`) | `retrieve`, `update`, `delete`; `settings.retrieve`, `update`, `audit`; `activity.list`, `retrieve` |
+| `webhooks` (+ `deliveries`) | `list`, `create`, `retrieve`, `update`, `delete`, `secret`; `deliveries.list`, `retrieve`, `retryFailed` |
+| `reports` | `paymentsSummary`, `export`, `today` |
 | `search` | `query` |
 
-Incoming webhooks: `verifyWebhookSignature` and `constructWebhookEvent` check the `X-Hsrcpay-Signature` header, see
-[Webhooks](docs/webhooks.md).
+Incoming webhooks: `verifyWebhookSignature` and `constructWebhookEvent` check the `Hsrcpay-Signature` (or
+`X-Hsrcpay-Signature`) header, see [Webhooks](docs/webhooks.md).
 
-`HsrcpayPublicClient` (publishable key, browsers): hosted checkout only, see
+`HsrcpayPublicClient` (publishable key, browsers): `checkoutSessions.retrieveByToken`, `updateAmount`, `prepare` and
+`payments.retrieve`, `confirm`, `methods`, `timeline`, see
 [Publishable keys and browsers](docs/public-client.md).
 
 ## Documentation

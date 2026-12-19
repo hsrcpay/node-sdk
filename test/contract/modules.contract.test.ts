@@ -2,28 +2,27 @@
 import { describe, expect, test } from "bun:test";
 import {
   AddressType,
-  AfterCompletionType,
-  AmountMode,
+  CheckoutSessionAfterCompletionType,
+  CheckoutSessionAmountMode,
+  CheckoutSessionCollectAddress,
+  CheckoutSessionLineItemSourceType,
   CheckoutSessionSchema,
   CheckoutSessionStatus,
-  CollectAddress,
   CustomerSchema,
   HsrcpayClient,
   HsrcpayPublicClient,
-  LineItemSourceType,
-  PriceBillingScheme,
-  PriceInterval,
-  PriceSchema,
-  PriceStatus,
-  PriceTiersMode,
-  PriceTransformQuantityRound,
-  PriceType,
-  PriceUsageType,
+  ProductDefaultPriceBillingScheme,
+  ProductDefaultPriceCurrencyTaxBehavior,
+  ProductDefaultPriceInterval,
+  ProductDefaultPriceRecurringUsageType,
+  ProductDefaultPriceTiersMode,
+  ProductDefaultPriceTransformQuantityRound,
+  ProductDefaultPriceType,
+  ProductPriceSchema,
   ProductSchema,
   ProductStatus,
   ProductType,
   ProductUsageSchema,
-  TaxBehavior,
 } from "../../src";
 import { payment } from "../fixtures";
 import { address, checkoutSession, customer, price, product, productUsage } from "../fixtures.more";
@@ -70,19 +69,19 @@ describe("enum parity with the backend", () => {
     ["AddressType", AddressType, MORE_ENUMS.addressType],
     ["ProductStatus", ProductStatus, MORE_ENUMS.productStatus],
     ["ProductType", ProductType, MORE_ENUMS.productType],
-    ["PriceStatus", PriceStatus, MORE_ENUMS.priceStatus],
-    ["PriceType", PriceType, MORE_ENUMS.priceType],
-    ["PriceInterval", PriceInterval, MORE_ENUMS.priceInterval],
-    ["TaxBehavior", TaxBehavior, MORE_ENUMS.taxBehavior],
-    ["PriceBillingScheme", PriceBillingScheme, MORE_ENUMS.billingScheme],
-    ["PriceUsageType", PriceUsageType, MORE_ENUMS.usageType],
-    ["PriceTiersMode", PriceTiersMode, MORE_ENUMS.tiersMode],
-    ["PriceTransformQuantityRound", PriceTransformQuantityRound, MORE_ENUMS.transformRound],
+    ["ProductStatus", ProductStatus, MORE_ENUMS.priceStatus],
+    ["ProductDefaultPriceType", ProductDefaultPriceType, MORE_ENUMS.priceType],
+    ["ProductDefaultPriceInterval", ProductDefaultPriceInterval, MORE_ENUMS.priceInterval],
+    ["ProductDefaultPriceCurrencyTaxBehavior", ProductDefaultPriceCurrencyTaxBehavior, MORE_ENUMS.taxBehavior],
+    ["ProductDefaultPriceBillingScheme", ProductDefaultPriceBillingScheme, MORE_ENUMS.billingScheme],
+    ["ProductDefaultPriceRecurringUsageType", ProductDefaultPriceRecurringUsageType, MORE_ENUMS.usageType],
+    ["ProductDefaultPriceTiersMode", ProductDefaultPriceTiersMode, MORE_ENUMS.tiersMode],
+    ["ProductDefaultPriceTransformQuantityRound", ProductDefaultPriceTransformQuantityRound, MORE_ENUMS.transformRound],
     ["CheckoutSessionStatus", CheckoutSessionStatus, MORE_ENUMS.checkoutStatus],
-    ["AmountMode", AmountMode, MORE_ENUMS.amountMode],
-    ["CollectAddress", CollectAddress, MORE_ENUMS.collectAddress],
-    ["AfterCompletionType", AfterCompletionType, MORE_ENUMS.afterCompletion],
-    ["LineItemSourceType", LineItemSourceType, MORE_ENUMS.lineItemSource],
+    ["CheckoutSessionAmountMode", CheckoutSessionAmountMode, MORE_ENUMS.amountMode],
+    ["CheckoutSessionCollectAddress", CheckoutSessionCollectAddress, MORE_ENUMS.collectAddress],
+    ["CheckoutSessionAfterCompletionType", CheckoutSessionAfterCompletionType, MORE_ENUMS.afterCompletion],
+    ["CheckoutSessionLineItemSourceType", CheckoutSessionLineItemSourceType, MORE_ENUMS.lineItemSource],
   ] as const)("%s has exactly the backend values", (_name, sdk, backend) => {
     expect(Object.values(sdk).sort()).toEqual([...backend].sort());
   });
@@ -98,19 +97,27 @@ describe("response fixtures agree on both sides", () => {
 
   test.each(MORE_ENUMS.priceType)("price type %s", (type) => {
     expect(PriceDtoSchema.safeParse(price({ type })).success).toBe(true);
-    expect(PriceSchema.safeParse(price({ type })).success).toBe(true);
+    expect(ProductPriceSchema.safeParse(price({ type })).success).toBe(true);
   });
 
   test("price with tiers, custom amount and transform quantity", () => {
     const sample = price({
       billing_scheme: "tiered",
       tiers_mode: "volume",
-      tiers: [{ up_to: 10, unit_amount: 5, flat_amount: null }, { up_to: null, unit_amount: 3, flat_amount: 100 }],
-      custom_unit_amount: { minimum: 100, maximum: 10000, preset: 500 },
+      currencies: [
+        {
+          currency: "USD",
+          amount: 0,
+          tax_behavior: "exclude",
+          tiers: [{ up_to: 10, unit_amount: 5, flat_amount: null }, { up_to: null, unit_amount: 3, flat_amount: 100 }],
+          custom_unit_amount: null,
+        },
+        { currency: "EUR", amount: 0, tax_behavior: "unspecified", tiers: null, custom_unit_amount: { minimum: 100, maximum: 10000, preset: 500 } },
+      ],
       transform_quantity: { divide_by: 10, round: "up" },
     });
     expect(PriceDtoSchema.safeParse(sample).success).toBe(true);
-    expect(PriceSchema.safeParse(sample).success).toBe(true);
+    expect(ProductPriceSchema.safeParse(sample).success).toBe(true);
   });
 
   test("product, usage and session", () => {
@@ -133,7 +140,8 @@ describe("response fixtures agree on both sides", () => {
   test("unknown fields are tolerated and bad enums rejected", () => {
     expect(CustomerSchema.safeParse(customer({ extra: 1 })).success).toBe(true);
     expect(ProductSchema.safeParse(product({ status: "deleted" })).success).toBe(false);
-    expect(PriceSchema.safeParse(price({ currency: "JPY" })).success).toBe(false);
+    expect(ProductPriceSchema.safeParse(price({ default_currency: "XYZ" })).success).toBe(false);
+    expect(ProductPriceSchema.safeParse(price({ currencies: [{ currency: "USD", amount: 1 }] })).success).toBe(false);
     expect(CheckoutSessionSchema.safeParse(checkoutSession({ token: undefined })).success).toBe(false);
   });
 });
@@ -187,13 +195,29 @@ describe("customer requests", () => {
 
 describe("catalog requests", () => {
   const drafts = [
-    { type: "one_time", amount: 500, currency: "USD" },
-    { type: "recurring", interval: "month", interval_count: 3, amount: 2900, currency: "EUR", trial_period_days: 14, tax_behavior: "include" },
-    { type: "recurring", interval: "year", amount: 0, currency: "GBP", billing_scheme: "tiered", tiers_mode: "graduated", tiers: [{ up_to: 10, unit_amount: 5 }, { up_to: null, flat_amount: 100 }] },
-    { type: "recurring", interval: "month", currency: "USD", usage_type: "metered", meter_id: "m1", billing_scheme: "per_unit" },
-    { type: "one_time", amount: 0, currency: "TRY", custom_unit_amount: { minimum: 100, maximum: 5000, preset: 500 } },
-    { type: "one_time", amount: 100, currency: "TRY", transform_quantity: { divide_by: 5, round: "down" } },
-    { type: "one_time", amount: 100, currency: "TRY", status: "inactive", lookup_key: "lk", name: "n", description: null, metadata: { a: 1, b: null } },
+    { type: "one_time", currencies: [{ currency: "USD", amount: 500 }] },
+    {
+      type: "recurring",
+      interval: "month",
+      interval_count: 3,
+      default_currency: "EUR",
+      currencies: [
+        { currency: "EUR", amount: 2900, tax_behavior: "include" },
+        { currency: "TRY", amount: 99900, tax_behavior: "include" },
+      ],
+      trial_period_days: 14,
+    },
+    {
+      type: "recurring",
+      interval: "year",
+      billing_scheme: "tiered",
+      tiers_mode: "graduated",
+      currencies: [{ currency: "GBP", amount: 0, tiers: [{ up_to: 10, unit_amount: 5 }, { up_to: null, flat_amount: 100 }] }],
+    },
+    { type: "recurring", interval: "month", currencies: [{ currency: "USD" }], usage_type: "metered", meter_id: "m1", billing_scheme: "per_unit" },
+    { type: "one_time", currencies: [{ currency: "TRY", amount: 0, custom_unit_amount: { minimum: 100, maximum: 5000, preset: 500 } }] },
+    { type: "one_time", currencies: [{ currency: "TRY", amount: 100 }], transform_quantity: { divide_by: 5, round: "down" } },
+    { type: "one_time", currencies: [{ currency: "TRY", amount: 100 }], status: "inactive", lookup_key: "lk", name: "n", description: null, metadata: { a: 1, b: null } },
   ] as const;
 
   test.each(drafts)("price create %j", async (draft) => {
@@ -210,8 +234,16 @@ describe("catalog requests", () => {
 
   test("price update and status", async () => {
     const { client, calls } = secret(ok(price()));
-    await client.products.prices.update("p", "pr", { lookup_key: "x", name: "n", description: null, tax_behavior: "exclude", meter_id: null, metadata: { a: "b" } });
-    await client.products.prices.updateStatus("p", "pr", "archived");
+    await client.products.prices.update("p", "pr", {
+      lookup_key: "x",
+      name: "n",
+      description: null,
+      default_currency: "USD",
+      currencies: [{ currency: "USD", amount: 100, tax_behavior: "exclude" }],
+      meter_id: null,
+      metadata: { a: "b" },
+    });
+    await client.products.prices.updateStatus("p", "pr", { status: "archived" });
     expect(PriceUpdateBodySchema.safeParse(calls[0]!.body).success).toBe(true);
     expect(PriceStatusBodySchema.safeParse(calls[1]!.body).success).toBe(true);
   });
@@ -237,7 +269,7 @@ describe("catalog requests", () => {
   test("product update, status and list", async () => {
     const { client, calls } = secret(ok(product()));
     await client.products.update("p", { name: "n", lookup_key: "k", default_price_id: "price_1", metadata: { a: 1 } });
-    await client.products.updateStatus("p", "inactive");
+    await client.products.updateStatus("p", { status: "inactive" });
     await client.products.list({ account_id: "a", status: "active", type: "service", category: "c", query: "q", page: 1, limit: 2 });
     expect(ProductUpdateBodySchema.safeParse(calls[0]!.body).success).toBe(true);
     expect(ProductStatusBodySchema.safeParse(calls[1]!.body).success).toBe(true);
@@ -249,7 +281,7 @@ describe("checkout requests", () => {
   test.each([
     [{ amount: 100, currency: "TRY", url: "https://x.test/c" }],
     [{ currency: "USD", line_items: [{ price_id: "p1" }, { price_id: "p2", quantity: 3 }] }],
-    [{ currency: "USD", line_items: [{ price_id: "p1" }], success_url: "https://x.test/s", cancel_url: "https://x.test/c", return_url: "https://x.test/r", metadata: { a: 1 }, customer_id: "c", expires_at: new Date("2030-01-01T00:00:00Z") }],
+    [{ currency: "USD", line_items: [{ price_id: "p1" }], success_url: "https://x.test/s", cancel_url: "https://x.test/c", return_url: "https://x.test/r", metadata: { a: 1 }, customer_id: "c", expires_at: "2030-01-01T00:00:00.000Z" }],
     [{ account_id: "acc_1", currency: "EUR", line_items: [{ price_id: "p" }] }],
   ])("create %j", async (params) => {
     const { client, calls } = secret(ok(checkoutSession()));

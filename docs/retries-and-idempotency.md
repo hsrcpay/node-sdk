@@ -7,15 +7,13 @@ Other statuses (including every `4xx` and `500`) are never retried.
 
 | Method | Retried? |
 |---|---|
-| `GET`, `PUT`, `DELETE` | Yes, up to `maxRetries` (default 2). Except `routingPolicy.save`: every call writes a new policy version, so it is sent once unless you pass `maxRetries`. |
-| `POST`, `PATCH` | Only `payments.confirm`, and only when you pass an `idempotencyKey`. |
-
-`payments.confirm` is the one call on which the API honors an idempotency key. Every other endpoint ignores the
-header, so a key cannot make their `POST` or `PATCH` safe to repeat and the SDK sends them once.
+| `GET`, `PUT`, `DELETE` | Yes, up to `maxRetries` (default 2). Except `routingPolicy.draft.save`: it is sent once. |
+| `POST` | Yes. Every `POST` carries an `Idempotency-Key`, so a retried call is applied once. |
+| `PATCH` | No, it is sent once. |
 
 Between attempts the SDK waits `retryDelayMs * 2^attempt` plus jitter, capped at 8 seconds. A `Retry-After` header
-(seconds) on the reply is honored instead. When it asks for more than 8 seconds, as a `503` during planned
-maintenance does, the SDK does not wait: it throws at once and the wait is on `error.retryAfter`.
+(seconds or an HTTP date) on the reply is honored instead. When it asks for more than 8 seconds, as a `503` during
+planned maintenance does, the SDK does not wait: it throws at once and the wait is on `error.retryAfter`.
 
 A call aborted through `signal` is never retried.
 
@@ -25,12 +23,10 @@ A call aborted through `signal` is never retried.
 await hsrcpay.payments.confirm(id, params, { idempotencyKey: `order-${orderId}-confirm` });
 ```
 
-The key is sent as the `Idempotency-Key` header (1 to 255 characters). The API uses it on `payments.confirm`: repeating
-the call with the same key on the same payment returns the first result instead of confirming again. Give every
-logical operation its own key and reuse it only for retries of that same operation.
-
-Any other `POST` or `PATCH` is sent once, with or without a key. This is deliberate: a timed-out `POST` may already
-have been processed. Read the resource before you send it again.
+The key is sent as the `Idempotency-Key` header. When you give none, the SDK creates one for every `POST`
+(`hsrc_` followed by a random UUID) and reuses it on every retry of that call. Two separate calls get two keys, so they
+are two operations. Pass your own key to make a repeat of the same logical operation (for example after a crash)
+return the first result instead of running again; reuse it only for that operation.
 
 ## Tuning
 

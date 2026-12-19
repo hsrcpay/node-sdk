@@ -19,7 +19,8 @@ const hsrcpay = new HsrcpayClient({ apiKey: process.env.HSRCPAY_API_KEY! });
 Use a **secret** key (`sk_live_...` or `sk_test_...`) and keep it on the server. A key containing `_test_` talks to
 the sandbox; no other switch is needed. The client rejects a publishable key (`pk_...`) and refuses to start in a
 browser. For client-side code use `HsrcpayPublicClient`, see [Publishable keys and browsers](public-client.md).
-See [Configuration](configuration.md) for every option.
+`new HsrcpayClient()` with no key reads `HSRCPAY_API_KEY`. Every request carries the API version the SDK is built for
+(`Hsrcpay-Version: 2026-12-19`). See [Configuration](configuration.md) for every option.
 
 ## A first payment
 

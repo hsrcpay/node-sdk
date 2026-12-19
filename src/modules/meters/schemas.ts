@@ -94,10 +94,10 @@ export const MeterEventSummarySchema = z.looseObject({
 });
 export type MeterEventSummary = z.infer<typeof MeterEventSummarySchema>;
 
-export const IngestMeterEventsParams1Schema = z.strictObject({
+export const MeterEventBatchSchema = z.strictObject({
   events: z.array(z.unknown()).min(1).max(500),
 });
-export type IngestMeterEventsParams1 = z.input<typeof IngestMeterEventsParams1Schema>;
+export type MeterEventBatch = z.input<typeof MeterEventBatchSchema>;
 
 export const IngestMeterEventsParamsSchema = z.strictObject({
   account_id: z.string().optional(),

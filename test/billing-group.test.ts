@@ -2,14 +2,8 @@
 import { describe, expect, test } from "bun:test";
 import { HsrcpayApiError, HsrcpayClient, HsrcpayValidationError, type UpdateBillingSettingsParams } from "../src";
 import { invoice, invoiceLine, subscription, subscriptionChange } from "./fixtures.billing";
-import {
-  defaultBillingSettings,
-  meterEventIngestItemSample,
-  meterEventSample,
-  meterEventSummarySample,
-  meterSample,
-} from "./fixtures.billing-group";
-import { mockFetch, ok, page, queryOf } from "./helpers";
+import { defaultBillingSettings, meterEventSummarySample, meterSample } from "./fixtures.billing-group";
+import { fail, mockFetch, ok, page, queryOf, type ApiErrorBody } from "./helpers";
 
 const setup = (...replies: Parameters<typeof mockFetch>) => {
   const mock = mockFetch(...replies);
@@ -38,9 +32,8 @@ const invalid = (run: () => unknown, fragment: string) => {
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
-const envelopeError = (status: number, message: string, details: unknown = null) =>
-  json(status, { message, success: false, error: { code: status, message, details } });
-const manyKeys = (count: number) => Object.fromEntries(Array.from({ length: count }, (_, i) => [`k${i}`, i]));
+/** The v1 error envelope; `error` carries the machine-readable `code` and the `param` it is about. */
+const envelopeError = (status: number, message: string, error: ApiErrorBody = {}) => fail(status, message, {}, error);
 
 describe("subscriptions", () => {
   test("resume sends no body", async () => {
@@ -50,19 +43,6 @@ describe("subscriptions", () => {
     expect(new URL(calls[0]!.url).pathname).toBe("/v1/subscriptions/sub_1/resume");
     expect(calls[0]!.body).toBeUndefined();
     expect(calls[0]!.headers["Content-Type"]).toBeUndefined();
-  });
-
-  test("metadata has no key limit, like the API", async () => {
-    const { client, calls } = setup(ok(subscription(), 201), ok(subscription()));
-    await client.subscriptions.create({
-      customer_id: "cus_1",
-      currency: "TRY",
-      items: [{ price_id: "price_1", metadata: manyKeys(150) }],
-      metadata: manyKeys(150),
-    });
-    await client.subscriptions.update("sub_1", { metadata: manyKeys(101) });
-    expect(Object.keys((calls[0]!.body as { metadata: object }).metadata)).toHaveLength(150);
-    expect(Object.keys((calls[1]!.body as { subscription: { metadata: object } }).subscription.metadata)).toHaveLength(101);
   });
 
   test("an immediate change waiting for its invoice comes back pending_payment", async () => {
@@ -81,7 +61,7 @@ describe("subscriptions", () => {
 
   test("an immediate cancel returns the canceled subscription", async () => {
     const { client, calls } = setup(ok(subscription({ status: "canceled", canceled_at: "2026-01-10T00:00:00.000Z" })));
-    const result = await client.subscriptions.cancel("sub_1", { prorate: true, canceled_reason: "moved" });
+    const result = await client.subscriptions.cancel("sub_1", { cancel: { prorate: true, canceled_reason: "moved" } });
     expect(calls[0]!.body).toEqual({ cancel: { prorate: true, canceled_reason: "moved" } });
     expect(result.status).toBe("canceled");
   });
@@ -136,19 +116,8 @@ describe("invoices", () => {
 
   test("lines.update accepts a null quantity and a meter_id", async () => {
     const { client, calls } = setup(ok(invoiceLine({ quantity: null })));
-    await client.invoices.lines.update("inv_1", "il_1", { quantity: null, meter_id: "mtr_1" });
+    await client.invoices.lines.update("inv_1", "il_1", { line: { quantity: null, meter_id: "mtr_1" } });
     expect(calls[0]!.body).toEqual({ line: { quantity: null, meter_id: "mtr_1" } });
-  });
-
-  test("invoice and line metadata have no key limit", async () => {
-    const { client, calls } = setup(ok(invoice(), 201));
-    await client.invoices.create({
-      customer_id: "cus_1",
-      currency: "TRY",
-      metadata: manyKeys(120),
-      lines: [{ type: "tax", description: "VAT", amount: 200, currency: "TRY", metadata: manyKeys(120) }],
-    });
-    expect(Object.keys((calls[0]!.body as { metadata: object }).metadata)).toHaveLength(120);
   });
 
   test("delete of a non-draft surfaces the 400", async () => {
@@ -221,13 +190,12 @@ describe("billing settings", () => {
     const s = client.billingSettings;
     invalid(() => s.update({ collection: { days_until_due: 366 } }), "billingSettings.update params");
     invalid(() => s.update({ collection: { default_behavior: "sms" as never } }), "billingSettings.update params");
-    invalid(() => s.update({ dunning: { retry_schedule_days: [0] } }), "billingSettings.update params");
-    invalid(() => s.update({ dunning: { retry_schedule_days: [61] } }), "billingSettings.update params");
+    invalid(() => s.update({ dunning: { retry_schedule_days: [1, 2, 3, 4, 5, 6, 7, 8, 9] } }), "billingSettings.update params");
+    invalid(() => s.update({ dunning: { retry_schedule_days: [1.5] } }), "billingSettings.update params");
     invalid(() => s.update({ dunning: { end_action: "suspend" as never } }), "billingSettings.update params");
     invalid(() => s.update({ trial: { reminder_days_before: 31 } }), "billingSettings.update params");
     invalid(() => s.update({ renewal: { reminder_days_before: 61 } }), "billingSettings.update params");
-    invalid(() => s.update({ invoice: { number_prefix: "ABCDEFGHIJKLM" } }), "billingSettings.update params");
-    invalid(() => s.update({ invoice: { number_prefix: "-INV" } }), "billingSettings.update params");
+    invalid(() => s.update({ invoice: { number_prefix: 7 as never } }), "billingSettings.update params");
     invalid(() => s.update({ customer_emails: { sms: true } } as never), "billingSettings.update params");
     invalid(() => s.update({ taxes: {} } as never), "billingSettings.update params");
     expect(calls).toHaveLength(0);
@@ -255,7 +223,6 @@ describe("meters", () => {
     const { client, calls } = setup(ok(meterSample(), 201));
     const base = { event_name: "api.call", display_name: "API calls", aggregation: "sum" as const };
     invalid(() => client.meters.create({ ...base, event_name: "" }), "meters.create params");
-    invalid(() => client.meters.create({ ...base, event_name: "_api" }), "meters.create params");
     invalid(() => client.meters.create({ ...base, event_name: "a".repeat(129) }), "meters.create params");
     invalid(() => client.meters.create({ ...base, display_name: "" }), "meters.create params");
     invalid(() => client.meters.create({ ...base, aggregation: "avg" as never }), "meters.create params");
@@ -294,11 +261,11 @@ describe("meters", () => {
   });
 
   test("a changed fixed field surfaces immutable_field and the field", async () => {
-    const { client } = setup(json(400, { code: "immutable_field", field: "aggregation" }));
+    const { client } = setup(envelopeError(400, "aggregation cannot change once events exist", { code: "immutable_field", param: "aggregation" }));
     const error = await client.meters.update("mtr_1", { aggregation: "max" }).catch((e) => e);
     expect((error as HsrcpayApiError).status).toBe(400);
     expect((error as HsrcpayApiError).errorCode).toBe("immutable_field");
-    expect((error as HsrcpayApiError).details).toEqual({ field: "aggregation" });
+    expect((error as HsrcpayApiError).param).toBe("aggregation");
   });
 
   test("eventSummaries sends the range as query and returns decimal strings", async () => {
@@ -321,49 +288,32 @@ describe("meters", () => {
 });
 
 describe("meter events", () => {
-  test("a batch answers per item with 202", async () => {
-    const items = [meterEventIngestItemSample(), meterEventIngestItemSample({ index: 1, status: "duplicate" })];
+  const items = [
+    { index: 0, id: "mev_1", status: "accepted" },
+    { index: 1, id: null, status: "invalid", error: { code: "invalid_event", message: "timestamp: too old" } },
+  ];
+
+  test("a batch is the body, the account goes to the query, and every item is answered", async () => {
     const { client, calls } = setup(ok(items, 202));
-    const result = await client.meterEvents.ingest({ events: [meterEventSample(), meterEventSample()] });
-    expect(new URL(calls[0]!.url).pathname).toBe("/v1/billing/meter-events");
+    const events = [
+      { event_name: "api.call", identifier: "evt_1", payload: { value: 1 } },
+      { event_name: "api.call", identifier: "evt_2", payload: { value: 2 } },
+    ];
+    const results = await client.meterEvents.ingest({ events }, { account_id: "acc_1" });
+    expect(results.map((r) => r.status)).toEqual(["accepted", "invalid"]);
+    expect(calls[0]?.method).toBe("POST");
+    expect(calls[0]?.url.split("?")[0]).toBe("http://api.test/v1/billing/meter-events");
+    expect(queryOf(calls[0]!.url)).toEqual({ account_id: "acc_1" });
+    expect(calls[0]?.body).toEqual({ events });
+    expect(calls[0]?.headers["Idempotency-Key"]).toStartWith("hsrc_");
+  });
+
+  test("one event is sent as the body itself", async () => {
+    const { client, calls } = setup(ok([items[0]], 202));
+    const event = { event_name: "api.call", identifier: null, payload: { value: 3 } };
+    await client.meterEvents.ingest(event);
+    expect(calls[0]?.body).toEqual(event);
     expect(queryOf(calls[0]!.url)).toEqual({});
-    expect(result.map((item) => item.status)).toEqual(["accepted", "duplicate"]);
-  });
-
-  test("an invalid item of a batch keeps its error", async () => {
-    const item = meterEventIngestItemSample({ id: null, status: "invalid", error: { code: "timestamp_out_of_range", message: "too old" } });
-    const { client } = setup(ok([item], 202));
-    const [result] = await client.meterEvents.ingest({ events: [meterEventSample()] });
-    expect(result!.error).toEqual({ code: "timestamp_out_of_range", message: "too old" });
-  });
-
-  test("a single invalid event is an API error with code and message", async () => {
-    const { client } = setup(json(400, { code: "payload_too_large", message: "payload exceeds 4096 bytes" }));
-    const error = await client.meterEvents.ingest(meterEventSample()).catch((e) => e);
-    expect((error as HsrcpayApiError).status).toBe(400);
-    expect((error as HsrcpayApiError).errorCode).toBe("payload_too_large");
-    expect((error as HsrcpayApiError).message).toBe("payload exceeds 4096 bytes");
-  });
-
-  test("events are checked before sending", () => {
-    const { client, calls } = setup(ok([]));
-    invalid(() => client.meterEvents.ingest({ events: [] }), "meterEvents.ingest params");
-    invalid(() => client.meterEvents.ingest(meterEventSample({ timestamp: "2026-01-01 10:00" }) as never), "meterEvents.ingest params");
-    invalid(() => client.meterEvents.ingest(meterEventSample({ identifier: "" }) as never), "meterEvents.ingest params");
-    invalid(() => client.meterEvents.ingest(meterEventSample({ identifier: "x".repeat(256) }) as never), "meterEvents.ingest params");
-    invalid(() => client.meterEvents.ingest(meterEventSample({ event_name: "e".repeat(129) }) as never), "meterEvents.ingest params");
-    expect(calls).toHaveLength(0);
-  });
-
-  test("a null identifier is accepted", async () => {
-    const { client, calls } = setup(ok([meterEventIngestItemSample()], 202));
-    await client.meterEvents.ingest(meterEventSample({ identifier: null }) as never);
-    expect((calls[0]!.body as { identifier: unknown }).identifier).toBeNull();
-  });
-
-  test("a POST without an idempotency key is not retried on 503", async () => {
-    const { client, calls } = setup(json(503, { message: "busy" }), ok([meterEventIngestItemSample()], 202));
-    await expect(client.meterEvents.ingest(meterEventSample() as never)).rejects.toBeInstanceOf(HsrcpayApiError);
-    expect(calls).toHaveLength(1);
   });
 });
+

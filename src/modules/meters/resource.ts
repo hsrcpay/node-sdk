@@ -10,11 +10,12 @@ import {
   type DeactivateMeterParams,
   DeactivateMeterParamsSchema,
   type IngestMeterEventsParams,
-  IngestMeterEventsParams1Schema,
   IngestMeterEventsParamsSchema,
   type ListMetersParams,
   ListMetersParamsSchema,
   type Meter,
+  type MeterEventBatch,
+  MeterEventBatchSchema,
   type MeterEventIngestItem,
   MeterEventIngestItemSchema,
   type MeterEventSummariesParams,
@@ -101,10 +102,14 @@ export class MeterEventsResource extends Resource {
   /**
    * Accepts one event or up to 500 in `events`. Each event is stored as received and queued for processing. Results are per item: `accepted`, `duplicate` (same `identifier` already stored) or `invalid` (not stored).
    */
-  ingest(params: IngestMeterEventsParams = {}, options: MutationOptions = {}): APIPromise<MeterEventIngestItem[]> {
+  ingest(
+    data: MeterEventBatch | Record<string, unknown>,
+    params: IngestMeterEventsParams = {},
+    options: MutationOptions = {},
+  ): APIPromise<MeterEventIngestItem[]> {
     const path = "/v1/billing/meter-events";
     const query = this.input(IngestMeterEventsParamsSchema, params, "meterEvents.ingest params");
-    const body = this.input(z.union([IngestMeterEventsParams1Schema, z.record(z.string(), z.unknown())]), params, "meterEvents.ingest params");
+    const body = this.input(z.union([MeterEventBatchSchema, z.record(z.string(), z.unknown())]), data, "meterEvents.ingest params");
     return this.http.data(
       { method: "POST", path, query, body, idempotent: true, ...options },
       z.array(MeterEventIngestItemSchema),

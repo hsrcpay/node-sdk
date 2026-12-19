@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import {
+  API_VERSION,
   DEFAULT_BASE_URL,
   HsrcpayClient,
   HsrcpayPublicClient,
@@ -41,6 +42,35 @@ describe("HsrcpayClient construction", () => {
     await new HsrcpayClient({ apiKey: "sk_test_abc", fetch }).payments.retrieve("pay_1");
     expect(calls[0]?.headers.Authorization).toBe("Bearer sk_test_abc");
     expect(calls[0]?.headers["User-Agent"]).toBe(`hsrcpay-node/${SDK_VERSION}`);
+  });
+
+  test("sends the pinned API version on every request", async () => {
+    const { fetch, calls } = mockFetch(ok(samplePayment()));
+    await new HsrcpayClient({ apiKey: "sk_test_abc", fetch }).payments.retrieve("pay_1");
+    expect(API_VERSION).toBe("2026-12-19");
+    expect(calls[0]?.headers["Hsrcpay-Version"]).toBe(API_VERSION);
+  });
+
+  test("apiVersion and defaultHeaders override the defaults; per-call headers win", async () => {
+    const { fetch, calls } = mockFetch(ok(samplePayment()));
+    const c = new HsrcpayClient({ apiKey: "sk_test_abc", fetch, apiVersion: "2027-01-01", defaultHeaders: { "X-Team": "a", "X-Trace": "1" } });
+    await c.payments.retrieve("pay_1", {}, { headers: { "X-Trace": "2" } });
+    expect(calls[0]?.headers["Hsrcpay-Version"]).toBe("2027-01-01");
+    expect(calls[0]?.headers["X-Team"]).toBe("a");
+    expect(calls[0]?.headers["X-Trace"]).toBe("2");
+  });
+
+  test("reads the key from HSRCPAY_API_KEY when none is given", async () => {
+    const previous = process.env.HSRCPAY_API_KEY;
+    process.env.HSRCPAY_API_KEY = "sk_test_from_env";
+    try {
+      const { fetch, calls } = mockFetch(ok(samplePayment()));
+      await new HsrcpayClient({ fetch }).payments.retrieve("pay_1");
+      expect(calls[0]?.headers.Authorization).toBe("Bearer sk_test_from_env");
+    } finally {
+      if (previous === undefined) delete process.env.HSRCPAY_API_KEY;
+      else process.env.HSRCPAY_API_KEY = previous;
+    }
   });
 
   test("trims the api key", async () => {
@@ -145,7 +175,7 @@ describe("key guards", () => {
 
   test("the public client rejects keys that are not API keys", () => {
     expect(() => new HsrcpayPublicClient({ publishableKey: "nope" })).toThrow("publishable API key");
-    expect(() => new HsrcpayPublicClient({ publishableKey: "" })).toThrow("apiKey is required");
+    expect(() => new HsrcpayPublicClient({ publishableKey: "" })).toThrow("publishableKey is required");
   });
 
   test("the public client only exposes the hosted checkout surface", () => {

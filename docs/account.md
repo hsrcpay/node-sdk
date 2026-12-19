@@ -12,8 +12,9 @@ Needs a **secret key**. See [where `account_id` is needed](account-id.md). The a
 
 - `delete` removes a **sandbox** account (an id that carries `test_`) and resolves to `undefined`. A live account answers
   403 (`Live accounts cannot be deleted`) and an unknown id 404.
-- `update` takes `name`, `country` (`US` or `TR`), `currency`, `timezone` (an IANA name from the list in `AccountTimezone`)
-  and `metadata`. Omitted fields keep their value. Metadata keys you send overwrite the stored ones.
+- `update` takes `name`, `country` (`US` or `TR`), `timezone` (an IANA name from the list in
+  `UpdateAccountParamsTimezone`) and `metadata`. The account's currency is not changeable here; replies carry
+  `platform_billing_currency`. Omitted fields keep their value. Metadata keys you send overwrite the stored ones.
 
 ## Settings
 
@@ -26,15 +27,15 @@ Needs a **secret key**. See [where `account_id` is needed](account-id.md). The a
 ```ts
 const settings = await hsrcpay.account.settings.update("acc_1", {
   changes: { "currencies.default": "USD" },
-  expected: { "currencies.default": null },
+  expected: { "currencies.default": "2026-12-01T10:00:00.000Z" },
 });
 ```
 
 - `changes` maps a setting key to its new value. `null` resets the key to its default. The request is all-or-nothing.
-- `expected` holds the `updated_at` you last read for each key (`null` when not overridden). A mismatch answers 409
-  `setting_conflict`.
-- **Sensitive settings are read-only for a secret key.** A secret key never holds the permission to change them, so the SDK
-  rejects any `changes` entry for these keys before sending. The API refuses them the same way:
+- `expected` holds the `updated_at` you last read for each key. The API also takes `null` for a key that is not
+  overridden, but the SDK types currently accept strings only. A mismatch answers 409 `setting_conflict`.
+- **Sensitive settings are read-only for a secret key.** A secret key never holds the permission to change them, and
+  the API refuses any `changes` entry for these keys:
   - `routing.decline_class_overrides`
   - `routing.three_ds_verified_non_secure_fallback`
   - `payments.auto_reverse_duplicate_success`
@@ -75,4 +76,5 @@ do {
   optional in `update`. Omitted sections keep their current setting, but inside a section you send, the API currently
   resets the fields you leave out to their defaults: send each changed section in full.
 - `invoice.number_prefix` is 1 to 12 characters: an uppercase letter or digit, then uppercase letters, digits or `-`.
-- `dunning.retry_schedule_days` holds at most 8 days, each from 1 to 60.
+- `dunning.retry_schedule_days` holds at most 8 days, each from 1 to 60. The API checks both; the SDK checks only the
+  length of `retry_schedule_days`.

@@ -137,7 +137,7 @@ export const ResolvedEntitlementEffectiveMeteredSchema = z.looseObject({
   period: ResolvedEntitlementEffectiveMeteredPeriodSchema,
   on_exceed: ResolvedEntitlementEffectiveMeteredOnExceedSchema,
   overage_price_id: z.string().optional(),
-  warn_at: InstantSchema.optional(),
+  warn_at: z.array(z.string()).optional(),
   per_unit: z.boolean().optional(),
 });
 export type ResolvedEntitlementEffectiveMetered = z.infer<typeof ResolvedEntitlementEffectiveMeteredSchema>;
@@ -230,7 +230,7 @@ export const CreateEntitlementGrantParamsValueMeteredSchema = z.strictObject({
   period: ResolvedEntitlementEffectiveMeteredPeriodSchema,
   on_exceed: ResolvedEntitlementEffectiveMeteredOnExceedSchema,
   overage_price_id: z.string().min(1).optional(),
-  warn_at: InstantSchema.optional(),
+  warn_at: z.array(z.string()).optional(),
   per_unit: z.boolean().optional(),
 });
 export type CreateEntitlementGrantParamsValueMetered = z.input<typeof CreateEntitlementGrantParamsValueMeteredSchema>;

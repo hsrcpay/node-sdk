@@ -28,7 +28,7 @@ await hsrcpay.checkoutSessions.create({ currency: "TRY", amount: 2500, url: "htt
 ```
 
 Provide either `line_items`, or both `amount` and `url`. `amount` is a positive integer in minor units (`2500` is 25.00).
-A paid recurring price in `line_items` becomes a subscription. `expires_at` accepts an ISO-8601 string or a `Date`.
+A paid recurring price in `line_items` becomes a subscription. `expires_at` is an ISO 8601 string.
 Send `session.token` to the payer's page.
 
 ## Browser: publishable key

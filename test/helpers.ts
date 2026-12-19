@@ -16,11 +16,44 @@ export const page = (data: unknown[], extra: Record<string, number> = {}): Respo
     { status: 200, headers: { "content-type": "application/json" } },
   );
 
-export const fail = (status: number, message: string, headers: Record<string, string> = {}): Response =>
-  new Response(JSON.stringify({ message, success: false, error: { code: status, message, details: { field: "x" } } }), {
-    status,
-    headers: { "content-type": "application/json", ...headers },
-  });
+/** Error type the API sends for a status (`error.type` of the v1 error envelope). */
+const ERROR_TYPES: Record<number, string> = {
+  400: "invalid_request",
+  401: "authentication",
+  403: "permission",
+  404: "not_found",
+  409: "conflict",
+  422: "invalid_request",
+  429: "rate_limit",
+};
+
+/** Default `error.code` the API sends for a status. */
+const ERROR_CODES: Record<number, string> = {
+  400: "invalid_request",
+  401: "unauthenticated",
+  403: "permission_denied",
+  404: "not_found",
+  409: "conflict",
+  422: "unprocessable",
+  429: "rate_limited",
+  500: "internal_error",
+  502: "bad_gateway",
+  503: "service_unavailable",
+  504: "gateway_timeout",
+};
+
+export type ApiErrorBody = { type?: string; code?: string; param?: string | null; request_id?: string | null; details?: unknown };
+
+/** A reply in the v1 error envelope: `{ success: false, message, error: { type, code, message, param, request_id } }`. */
+export const fail = (status: number, message: string, headers: Record<string, string> = {}, error: ApiErrorBody = {}): Response =>
+  new Response(
+    JSON.stringify({
+      success: false,
+      message,
+      error: { type: ERROR_TYPES[status] ?? "api_error", code: ERROR_CODES[status] ?? "internal_error", message, param: null, request_id: null, ...error },
+    }),
+    { status, headers: { "content-type": "application/json", ...headers } },
+  );
 
 /** Replies are consumed in order; the last one repeats. Errors are thrown like a network failure. */
 export function mockFetch(...replies: Reply[]): { fetch: FetchLike; calls: RecordedCall[] } {

@@ -16,15 +16,17 @@ const open = await hsrcpay.invoices.finalize(draft.id);
 | Method | Does |
 |---|---|
 | `create({ customer_id, currency, lines?, ... })` | Creates a **draft** |
-| `list({ customer_id?, status?, page?, limit? })` | Newest first |
+| `list({ customer_id?, subscription_id?, status?, page?, limit? })` | Newest first |
 | `retrieve(id)` | With `lines` |
-| `update(id, { description?, collection_behavior?, metadata? })` | Drafts only |
+| `update(id, { invoice: { description?, collection_behavior?, due_at?, metadata? } })` | Drafts only |
 | `delete(id)` | Deletes a draft: the API voids it and keeps it in the history, and gives back an applied customer credit. Other statuses answer 400 |
 | `finalize(id)` | `draft` to `open` |
 | `markPaid(id)` | `open` or `uncollectible` to `paid`, for a payment collected outside the platform |
 | `markUncollectible(id)` | `open` to `uncollectible` (can still be paid or voided later) |
 | `void(id)` | Voids a `draft`, `open` or `uncollectible` invoice |
-| `lines.add(id, line)` / `lines.update(id, lineId, fields)` / `lines.remove(id, lineId)` | Draft lines |
+| `pay(id, params?)` | Charges an `open` invoice with the customer's saved payment method; a decline returns `charged: false` |
+| `summary(params?)` | What customers still owe on open invoices per currency, and the overdue part |
+| `lines.add(id, line)` / `lines.update(id, lineId, { line })` / `lines.remove(id, lineId)` | Draft lines |
 
 Amounts are integers in minor units. Statuses: `draft`, `open`, `paid`, `void`, `expired`, `uncollectible`.
 
@@ -40,7 +42,7 @@ platform-generated ones with 400 `system_line_type_not_allowed`. A line change o
   keep.
 - On `usage` and `overage` lines, `usage_quantity` is the quantity scaled by 10^9 (1.5 units is `1500000000`) and
   `quantity_decimal` is the exact value as text.
-- Metadata has no key limit here.
+- The API sets no metadata key limit here; the SDK checks at most 100 keys, as for all metadata.
 
-Date and bigint-only fields of the API schema (`due_at`, line `period_*`, `quantity_decimal`, `usage_*`) are not
-offered: a JSON body cannot carry them.
+The fields the API types as dates or big integers (`due_at`, line `period_*`, `quantity_decimal`, `usage_*`) are sent as
+ISO 8601 or decimal strings. The contract leaves the line ones untyped, so the SDK passes them through unchecked.
