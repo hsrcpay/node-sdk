@@ -17,7 +17,7 @@ export const ACCOUNT_INFRA_ENUMS = {
   providerEnvironment: ["production", "sandbox"],
   configStatus: ["active", "disabled"],
   cardOrigin: ["domestic", "international"],
-  routingStrategy: ["ordered", "cheapest", "weighted"],
+  routingTargetKind: ["config", "split", "cheapest"],
   searchCategory: ["customer", "account", "account_membership", "api_key", "payment_provider", "routing_plan"],
   webhookDeliveryStatus: ["PENDING", "PROCESSING", "SUCCEEDED", "FAILED"],
   webhookDeliveryAttemptStatus: ["PENDING", "SUCCEEDED", "FAILED"],
@@ -25,7 +25,7 @@ export const ACCOUNT_INFRA_ENUMS = {
   activityCategory: ["ACCESS", "CHANGE", "SECURITY", "BILLING", "SYSTEM", "ADMIN"],
   activityOutcome: ["SUCCESS", "FAILURE", "DENIED"],
   activitySeverity: ["INFO", "NOTICE", "WARNING", "CRITICAL"],
-  activityActorType: ["USER", "API_KEY", "PUBLISHABLE_KEY", "PARTNER", "OPERATOR", "SYSTEM", "CUSTOMER", "PUBLIC"],
+  activityActorType: ["USER", "API_KEY", "PUBLISHABLE_KEY", "PARTNER", "OPERATOR", "SYSTEM", "CUSTOMER", "PUBLIC", "INSTALLATION"],
 } as const;
 
 const currency = z.enum(BACKEND_ENUMS.currency);
@@ -227,12 +227,11 @@ export const RoutingPolicyConfigReferencesDtoSchema = z.object({
   referenced: z.boolean(),
   references: z.array(
     z.object({
-      policy_id: z.string(),
-      policy_version: z.number().int(),
-      rule_id: z.string(),
-      priority: z.number().int(),
-      position: z.number().int(),
-      strategy: z.enum(ACCOUNT_INFRA_ENUMS.routingStrategy),
+      rule_id: z.string().nullable(),
+      rule_name: z.string().nullable(),
+      step_id: z.string(),
+      step_position: z.number().int().min(1),
+      target_kind: z.enum(ACCOUNT_INFRA_ENUMS.routingTargetKind),
     }),
   ),
 });
@@ -370,7 +369,6 @@ export const ReportExportDtoSchema = z.strictObject({
 export const AccountUpdateBodySchema = z.object({
   name: z.string().optional(),
   country: z.enum(["US", "TR"]).optional(),
-  currency: currency.optional(),
   timezone: z.string().optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
 });
@@ -380,11 +378,11 @@ export const AccountPublicDtoSchema = z.strictObject({
   workspace_id: z.string().nullable(),
   name: z.string(),
   country: z.enum(["US", "TR"]),
-  currency,
   timezone: z.string(),
   prod_account_id: z.string().nullable(),
   deleted: z.boolean(),
   metadata: z.record(z.string(), z.unknown()),
+  platform_billing_currency: currency,
   created_at: z.string(),
   updated_at: z.string(),
   object: z.literal("account"),

@@ -92,7 +92,7 @@ export const refund = (overrides: Record<string, unknown> = {}) => ({
   status: "COMPLETED",
   reason: "DEFAULT",
   reason_other: null,
-  metadata: null,
+  metadata: {},
   amount: 2500,
   currency: "TRY",
   destination: null,

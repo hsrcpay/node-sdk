@@ -5,7 +5,8 @@ Every error thrown by the SDK extends `HsrcpayError`.
 | Class | When | Useful fields |
 |---|---|---|
 | `HsrcpayValidationError` | Arguments violate the API contract. Thrown **before** any request. | `issues` (path and message) |
-| `HsrcpayApiError` | The API answered with a non-2xx status. | `status`, `code`, `errorCode`, `details`, `body`, `requestId`, `retryAfter` |
+| `HsrcpayApiError` | The API answered with a non-2xx status. | `status`, `type`, `errorCode`, `param`, `details`, `body`, `requestId`, `retryAfter`, `headers` |
+| `HsrcpayBadRequestError`, `HsrcpayAuthenticationError`, `HsrcpayPermissionDeniedError`, `HsrcpayNotFoundError`, `HsrcpayConflictError`, `HsrcpayUnprocessableEntityError`, `HsrcpayRateLimitError`, `HsrcpayInternalServerError` | Subclasses of `HsrcpayApiError` for 400, 401, 403, 404, 409, 422, 429 and 5xx. | as above |
 | `HsrcpayConnectionError` | No usable HTTP response (network failure, invalid JSON body). | `cause` |
 | `HsrcpayTimeoutError` | The attempt exceeded `timeoutMs`. Extends `HsrcpayConnectionError`. | |
 | `HsrcpayAbortError` | The caller aborted through `signal`. | |
@@ -42,7 +43,7 @@ try {
   if (kind === ErrorKind.CONFLICT && errorCode === "customer_has_active_subscriptions") {
     // cancel the subscriptions first
   } else if (retryable) {
-    // try again later (mutating calls need an idempotency key to be repeated safely)
+    // try again later (pass the same idempotencyKey to repeat a POST safely)
   } else {
     throw error;
   }
@@ -72,19 +73,20 @@ try {
 
 ## Refusal codes
 
-`error.errorCode` is the machine-readable reason when the API sent one. It is read from `error.details.code` of the
-standard envelope, or from the `code` of the bare `{ "code": "..." }` body that a few endpoints answer with:
+`error.errorCode` is the machine-readable reason when the API sent one. It is read from `error.code` of the standard
+envelope, and also from the older `error.details.code` or a bare `{ "code": "..." }` body. `error.param` names the
+request field the error is about (`error.param`, or the older `details.field` / `field`):
 
 | `errorCode` | Status | Where |
 |---|---|---|
 | `customer_has_active_subscriptions` | 409 | `customers.delete` |
-| `immutable_field` (field in `error.details.field`) | 400 | `products.prices.update` |
+| `immutable_field` (field in `error.param`) | 400 | `products.prices.update` |
 | `invoice_not_draft`, `system_line_not_removable` | 409 | `invoices.lines.add/update/remove` |
 | `system_line_type_not_allowed` | 400 | `invoices.create`, `invoices.lines.add` (platform-generated line types) |
 | `event_name_taken` | 409 | `meters.create` |
-| `immutable_field` (field in `error.details.field`) | 400 | `meters.update` |
+| `immutable_field` (field in `error.param`) | 400 | `meters.update` |
 
-Other refusals use the standard error envelope and put their code in `error.details.code`, which is `errorCode` too.
+Other refusals use the standard error envelope too, and their code is `errorCode`.
 For example `payments.confirm` answers 409 with `payment_outcome_pending` while the previous attempt's outcome is still
 unknown: confirming again could charge the card twice, so wait and retrieve the payment instead. Dispute refusals work
 the same way: `dispute_test_mode_only` (403, live key on a test-only call), `dispute_already_open` (409),
@@ -92,9 +94,9 @@ the same way: `dispute_test_mode_only` (403, live key on a test-only call), `dis
 
 ## API errors
 
-The API returns `{ message, success: false, error: { code, message, details } }`. The SDK maps that to
-`HsrcpayApiError`. An unexpected server failure answers `500` with `error` as a plain string, which becomes the
-message. When a body is not JSON, `message` is the first 200 characters of the body or the status text.
+The API returns `{ success: false, message, error: { type, code, message, param, request_id } }`. The SDK maps that to
+`HsrcpayApiError` (or the subclass for its status); `error.request_id` becomes `requestId`, falling back to the
+`x-request-id` header. When `error` is a plain string, it becomes the message. When a body is not JSON, `message` is the first 200 characters of the body or the status text.
 
 A declined card is **not** an error: `confirm` resolves and `confirmResult.ok` is `false`. Inspect
 `confirmResult.latest_attempt` (`decline_class`, `decline_code`, `retryable`) to decide what to do next.

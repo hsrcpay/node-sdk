@@ -43,8 +43,9 @@ await hsrcpay.paymentProviderConfigs.feeRules.create(config.id, {
 - `create` needs `account_id` in the query, even with an API key. `delete` is a soft delete and resolves with `true`.
 - **Sandbox keys (`sk_test_`) can only read.** Create, update, delete and every fee rule write answer 403: sandbox
   configs are provisioned by the platform.
-- `routing` lists the rules of the active routing policy that use the config (`references`, with the 1-based
-  `position` of the config in each rule). `policy` is `null` when the account has no policy.
+- `routing` lists where the active routing policy uses the config: each reference has `rule_id` and `rule_name` (both
+  `null` for the default route), `step_id`, the 1-based `step_position` and `target_kind` (`config`, `split` or
+  `cheapest`). `policy` is `null` when the account has no policy.
 
 ## Fee rules
 

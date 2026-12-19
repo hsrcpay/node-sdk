@@ -1,6 +1,7 @@
 # Payments, charges and refunds
 
-All amounts are integers in minor units. Currencies: `USD`, `TRY`, `EUR`, `GBP`.
+All amounts are integers in minor units. Currencies: `USD`, `TRY`, `EUR`, `GBP`, `JPY`, `CHF`, `SEK`, `NOK`, `DKK`,
+`PLN`, `CAD`, `MXN`, `BRL`, `RUB` (`Currency`).
 
 ## Payments
 
@@ -25,7 +26,7 @@ await hsrcpay.payments.create({
   currency: "TRY",
   customer_id: "cus_...",
   price_id: "price_...",
-  installments: 3,           // 1 to 64, needs preferences.capture "automatic" (the default)
+  installments: 3,           // 1 to 64; the API refuses it with preferences.capture "manual"
   preferences: {
     capture: "automatic",    // "manual" only authorizes; capture later
     card: { authentication: "automatic" }, // "automatic" | "required" | "off"
@@ -45,10 +46,9 @@ with `capture` and `card.authentication` always filled in.
 
 `payment_method` is one of:
 
-- a card: `{ type: "card", data: { name, pan, month, year, cvv? }, save?: true }`. The SDK checks the API's format
-  rules before sending: `pan` is 12 to 19 digits (spaces and dashes between them allowed), `month` is 1 to 12 (`7` or
-  `07`), `year` has 2 or 4 digits, and `cvv`, when given, has 3 or 4 digits. `cvv` is optional; an empty string
-  counts as absent;
+- a card: `{ type: "card", data: { name, pan, month, year, cvv? }, save?: true }`. All fields are strings. The API
+  checks the format: `pan` is 12 to 19 digits (spaces and dashes between them allowed), `month` is 1 to 12 (`7` or
+  `07`), `year` has 2 or 4 digits, and `cvv`, when given, has 3 or 4 digits;
 - a card the provider's own page collects: `{ type: "card", hosted: true }` (never saved);
 - a wallet: `{ type: "wallet", data: { brand: "cash_app_pay" | "papara" | "paypal", handle?, cashtag? } }`;
 - crypto: `{ type: "crypto", data: { asset: "usdc", network: "solana", payer_address?, refund_address? } }`;
@@ -68,8 +68,9 @@ else if (next?.type === "qr") showQr(next.data);
 else if (next?.type === "push_transfer") showDeposit(next.address, next.asset, next.network, next.amount, next.expires_at);
 ```
 
-The same shape is on `payment.next_action` while the payment is `REQUIRES_ACTION` (null otherwise). Only `confirm`
-honors `idempotencyKey`.
+The same shape is on `payment.next_action` while the payment is `REQUIRES_ACTION` (null otherwise). Like every `POST`,
+`confirm` is sent with an `idempotencyKey` (generated when you give none) and retried with it; pass your own to make a
+repeat of the same confirm safe, see [retries](retries-and-idempotency.md).
 
 ### Refund
 
@@ -119,5 +120,5 @@ List methods return `{ data, total, page, limit, pages }`. Request the next page
 
 Payment: `CREATED`, `REQUIRES_PAYMENT_METHOD`, `REQUIRES_ACTION`, `PROCESSING`, `REQUIRES_REVIEW`, `SUCCEEDED`,
 `AUTHORIZED`, `CANCELED`, `REFUNDED`, `EXPIRED`. Charge statuses add `PROCESSING`, `UNDERPAID` and `OVERPAID` for
-crypto and async methods. The enum objects (`PaymentStatus`, `ChargeStatus`, `RefundReason`, `RoutingOrigin`,
-`Currency`, ...) are exported.
+crypto and async methods. The enum objects (`PaymentStatus`, `PaymentChargeStatus`, `RefundPaymentParamsReason`,
+`PaymentRoutingOrigin`, `Currency`, ...) are exported.

@@ -104,18 +104,18 @@ await hsrcpay.customers.entitlements.grants.create("cus_1", {
   value: { type: "capacity", limit: 10 },
   mode: "replace",
   reason: "Enterprise deal",
-  expires_at: new Date("2027-01-01T00:00:00Z"),
+  expires_at: "2027-01-01T00:00:00Z",
 });
 ```
 
 - `active` returns the effective entitlement per feature, resolved from subscriptions, product features and grants.
   Usage is not included.
 - A grant has `mode: "add"` (combined with subscription entitlements, the default) or `mode: "replace"` (overrides them).
-  `starts_at` defaults to now and `expires_at` to open-ended. Dates are ISO strings or `Date` objects.
+  `starts_at` defaults to now and `expires_at` to open-ended. Dates are ISO 8601 strings.
 - `grants.revoke` ends a grant now. The row is kept with `expires_at` set, and revoking twice is a no-op.
 - `creditLedger.list` takes `feature` (a credit feature's lookup key) and returns newest first, up to 100 per page.
 - `creditLedger.adjust` posts a signed decimal `amount` for one feature. The amount must not be zero (the API answers 400
-  `invalid_adjust_amount`; the SDK rejects it before sending). A negative amount draws on the spendable lots and
+  `invalid_adjust_amount`). A negative amount draws on the spendable lots and
   is refused with `insufficient_credit` when they hold less. `idempotency_key` (letters, digits, `_` or `-`, up to 64) makes
   retries safe; the result carries `replayed: true` on a repeat.
 
@@ -126,17 +126,17 @@ Two different credit concepts exist. Do not mix them.
 | | Entitlement credit ledger | Customer credit balance |
 |---|---|---|
 | Methods | `customers.entitlements.creditLedger` | `customers.credits` ([guide](customer-credits.md)) |
-| Scope | One credit feature (`feature`, lookup key) | One currency (`USD`, `TRY`, `EUR`, `GBP`) |
+| Scope | One credit feature (`feature`, lookup key) | One currency (`Currency`) |
 | Unit | Feature units, decimal strings | Minor units of the currency, integer strings |
 | Source | Credit grants, consumed by `entitlements.check` with `consume` | Issued by proration or manually, applied to invoices |
 | Lifetime | Lots with expiry, periods and rollover | One balance per currency |
 
 ## Limits checked on the client
 
-- `lookup_key`: 1 to 128 characters, lowercase letters, digits, `_`, `.` or `-`, starting with a letter or digit.
-- `expires_at` must be after `starts_at`.
-- A check takes exactly one customer reference and `consume` needs an `idempotency_key`.
-- Ledger `reason`: 3 to 500 characters after trimming. `idempotency_key`: 1 to 64 characters.
+- `lookup_key`: 1 to 128 characters. The API also checks the format: lowercase letters, digits, `_`, `.` or `-`,
+  starting with a letter or digit.
+- Check `quantity` is a positive integer and `current_usage` a non-negative one.
+- Ledger `reason`: 3 to 500 characters.
 
-The API checks the rest, such as feature and value type matches, the existence of the referenced meter, and the state of
-the balance.
+The API checks the rest, such as exactly one customer reference on a check, `consume` needing an `idempotency_key`,
+`expires_at` after `starts_at`, feature and value type matches, the referenced meter, and the state of the balance.

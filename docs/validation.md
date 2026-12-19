@@ -1,7 +1,8 @@
 # Validation and types
 
-The SDK defines every request and response with [Zod](https://zod.dev). The same schemas validate your input
-before a request is sent and produce the TypeScript types, so the two cannot drift.
+The SDK defines every request and response with [Zod](https://zod.dev), generated from the HSRCPay API contract
+(version `2026-12-19`). The same schemas validate your input before a request is sent and produce the TypeScript
+types, so the two cannot drift.
 
 ## Request validation
 
@@ -11,12 +12,13 @@ Parameters are parsed on the client. A violation throws `HsrcpayValidationError`
 try {
   await hsrcpay.payments.create({ amount: 5 });
 } catch (error) {
-  // HsrcpayValidationError: Invalid payments.create params: amount: must be at least 10 (minor units, 10 = 0.10)
+  // HsrcpayValidationError: Invalid payments.create params: amount: Too small: expected number to be >=10
 }
 ```
 
-Objects are strict: an unknown key is rejected, which catches typos. Card data is checked for shape only (PAN 12 to
-19 digits, CVV 3 or 4 digits, month 1 to 12, year 2 or 4 digits). The API stays the source of truth for business rules.
+Objects are strict: an unknown key is rejected, which catches typos. The SDK checks what the contract states: types,
+required fields, enums and numeric or length limits. Card data is checked as strings only. Metadata takes at most 100
+keys. The API stays the source of truth for business rules and answers 400 for the rest.
 
 ## Response validation
 

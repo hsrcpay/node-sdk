@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { HsrcpayApiError, HsrcpayClient, HsrcpayResponseError, HsrcpayValidationError } from "../src";
 import { allPaymentMethodKinds, cardPaymentMethod, cryptoPaymentMethod, walletPaymentMethod } from "./fixtures.customers";
 import { address, customer } from "./fixtures.more";
-import { mockFetch, ok, page, queryOf } from "./helpers";
+import { fail, mockFetch, ok, page, queryOf } from "./helpers";
 
 const setup = (...replies: Parameters<typeof mockFetch>) => {
   const mock = mockFetch(...replies);
@@ -57,7 +57,7 @@ describe("customers.create", () => {
     [{ name: "A", addresses: [{ type: "HOME", country: "TR" }] }, "addresses"],
     [{ name: "A", addresses: [{ type: "BILLING" }] }, "addresses"],
     [{ name: "A", surprise: 1 }, "surprise"],
-    [{ name: "A", data: { x: 1 } }, "data"],
+    [{ name: "A", data: "x" }, "data"],
   ])("rejects %j", (params, fragment) => {
     const { client, calls } = setup(ok(customer()));
     invalid(() => client.customers.create(params as never), fragment);
@@ -92,9 +92,18 @@ describe("customers.retrieve, list, update, delete", () => {
     invalid(() => client.customers.update("cus_1", { email: "x" }), "email");
   });
 
-  test.each(["address", "city", "state", "zip"])("update rejects the flat %s field the API ignores", (field) => {
+  test("update sends the flat address fields of the contract", async () => {
     const { client, calls } = setup(ok(customer()));
-    invalid(() => client.customers.update("cus_1", { [field]: "x" } as never), field);
+    const patch = { address: "Main St 1", city: "Istanbul", state: "TR-34", zip: "34000", country: "TR" };
+    await client.customers.update("cus_1", patch);
+    expect(calls[0]?.method).toBe("PATCH");
+    expect(calls[0]?.body).toEqual(patch);
+  });
+
+  test("update rejects fields that are not part of the contract", () => {
+    const { client, calls } = setup(ok(customer()));
+    invalid(() => client.customers.update("cus_1", { line1: "Main St 1" } as never), "line1");
+    invalid(() => client.customers.update("cus_1", { addresses: [] } as never), "addresses");
     expect(calls).toHaveLength(0);
   });
 
@@ -284,15 +293,20 @@ describe("customers.credits amounts", () => {
     expect(calls[0]?.body).toEqual(params);
   });
 
+  test("amounts are sent as given; the API checks their sign and scale", async () => {
+    const { client, calls } = setup(fail(400, "amount must be a positive integer", {}, { code: "validation_failed", param: "amount" }));
+    const error = (await client.customers.credits.issue("cus_1", { currency: "USD", amount: "0", reason: "MANUAL" }).catch((e: unknown) => e)) as HsrcpayApiError;
+    expect(error.param).toBe("amount");
+    expect(calls[0]?.body).toEqual({ currency: "USD", amount: "0", reason: "MANUAL" });
+  });
+
   test.each([
-    ["issue", { currency: "USD", amount: "0", reason: "MANUAL" }],
-    ["issue", { currency: "USD", amount: -5, reason: "MANUAL" }],
-    ["issue", { currency: "USD", amount: 1.5, reason: "MANUAL" }],
-    ["apply", { invoice_id: "inv_1", max_amount: 0 }],
-    ["apply", { invoice_id: "inv_1", max_amount: "-1" }],
-    ["adjust", { currency: "USD", amount: "0" }],
-    ["adjust", { currency: "USD", amount: "1.5" }],
-    ["adjust", { currency: "USD", amount: "ten" }],
+    ["issue", { currency: "USD", amount: 1, reason: "GIFT" }],
+    ["issue", { currency: "XYZ", amount: 1, reason: "MANUAL" }],
+    ["issue", { currency: "USD", amount: 1 }],
+    ["apply", { max_amount: 1 }],
+    ["adjust", { currency: "USD", amount: 1, reason: "GIFT" }],
+    ["adjust", { amount: 1 }],
   ] as const)("%s rejects %j", (method, params) => {
     const { client, calls } = setup(ok({}));
     invalid(

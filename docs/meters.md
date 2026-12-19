@@ -30,7 +30,7 @@ const apiCalls = await hsrcpay.meters.create({
   `event_name_taken`. `value_key` defaults to `value`, `customer_key` to `customer_id`.
 - `update` changes `display_name` or `status`. `event_name`, `aggregation`, `value_key` and `customer_key` are fixed
   after creation: sending the stored value does nothing, a different value answers 400 `immutable_field` with the field
-  in `error.details.field`.
+  in `error.param`.
 - `aggregation` is `sum`, `count`, `last` or `max`.
 - `deactivate` stops the meter from accepting events. Meters are never deleted; `reactivate` lets them accept events again.
 - `eventSummaries` returns the usage of one customer per UTC hour or UTC day (`value_grouping_window`, default `day`).
@@ -41,7 +41,7 @@ const apiCalls = await hsrcpay.meters.create({
 
 | Method | Request |
 |---|---|
-| `meterEvents.ingest(params, options?)` | `POST /v1/billing/meter-events` |
+| `meterEvents.ingest(data, params?, options?)` | `POST /v1/billing/meter-events` |
 
 ```ts
 const [item] = await hsrcpay.meterEvents.ingest({
@@ -69,7 +69,8 @@ const items = await hsrcpay.meterEvents.ingest({
   Set it on every event that a retry could send twice.
 - A batch answers per event: `accepted`, `duplicate` or `invalid`, in request order. An invalid event does not fail the
   batch. A single event that is invalid fails the call with an API error (400 with `code` and `message`).
-- The SDK checks each event's shape before sending. The API also checks that `timestamp` is within the last 35 days and
+- `data` is one event or `{ events }`; `params` takes `account_id`, which goes to the query string.
+- The API checks that `timestamp` is within the last 35 days and
   at most 5 minutes in the future, and that the payload is at most 4096 bytes of JSON. Those failures come back as `invalid`.
-- `meterEvents.ingest` accepts `options` like other mutations. Retries of a POST happen only when an `idempotencyKey` is
-  given; the `identifier` is what keeps a repeated event from counting twice.
+- `meterEvents.ingest` accepts `options` like other mutations. Like every POST it is sent with an idempotency key
+  (generated when you give none) and retried; the `identifier` is what keeps a repeated event from counting twice.

@@ -110,7 +110,7 @@ describe("classifying real failures end to end", () => {
 
   test("a 401 from the API", async () => {
     const error = await client(fail(401, "Invalid API key")).payments.retrieve("p").catch((e: unknown) => e);
-    expect(classifyError(error)).toEqual({ kind: "authentication", retryable: false, status: 401 });
+    expect(classifyError(error)).toEqual({ kind: "authentication", retryable: false, status: 401, errorCode: "unauthenticated" });
   });
 
   test("a 403 from the API", async () => {
@@ -125,7 +125,7 @@ describe("classifying real failures end to end", () => {
 
   test("a 429 from the API", async () => {
     const error = await client(fail(429, "slow down")).payments.list().catch((e: unknown) => e);
-    expect(classifyError(error)).toEqual({ kind: "rate_limited", retryable: true, status: 429 });
+    expect(classifyError(error)).toEqual({ kind: "rate_limited", retryable: true, status: 429, errorCode: "rate_limited" });
   });
 
   test("bad input", async () => {

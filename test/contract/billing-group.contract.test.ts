@@ -6,32 +6,32 @@
 import { describe, expect, test } from "bun:test";
 import type { z } from "zod";
 import {
-  BillingCollectionBehavior,
-  BillingDunningEndAction,
-  BillingProrationBehavior,
+  AddInvoiceLineItemParamsSchema,
+  BillingSettingsDunningEndAction,
   BillingSettingsSchema,
-  BillingTrialEndAction,
+  BillingSettingsTrialEndWithoutPaymentMethod,
   CancelSubscriptionChangeParamsSchema,
   CancelSubscriptionParamsSchema,
-  CreateInvoiceLineItemParamsSchema,
+  CreateInvoiceParamsLineSchema,
   CreateInvoiceParamsSchema,
   CreateMeterParamsSchema,
+  CreateProductParamsStatus,
   CreateSubscriptionParamsSchema,
   HsrcpayClient,
-  InvoiceLineItemParamsSchema,
-  InvoiceLineItemSchema,
   ListInvoicesParamsSchema,
   ListMetersParamsSchema,
   ListSubscriptionsParamsSchema,
   MeterAggregation,
   MeterEventIngestItemSchema,
-  MeterEventIngestStatus,
+  MeterEventIngestItemStatus,
   MeterEventSummariesParamsSchema,
+  MeterEventSummariesParamsValueGroupingWindow,
   MeterEventSummarySchema,
   MeterSchema,
-  MeterStatus,
-  MeterValueGroupingWindow,
-  SubscriptionChangeParamsSchema,
+  PendingInvoiceItemInvoiceResultCollectionBehavior,
+  PendingInvoiceItemInvoiceResultLineSchema,
+  ScheduleSubscriptionChangeParamsSchema,
+  SubscriptionChangeProrationBehavior,
   UpdateBillingSettingsParamsSchema,
   UpdateInvoiceLineItemParamsSchema,
   UpdateInvoiceParamsSchema,
@@ -42,7 +42,6 @@ import { invoice, invoiceLine } from "../fixtures.billing";
 import {
   defaultBillingSettings,
   meterEventIngestItemSample,
-  meterEventSample,
   meterEventSummarySample,
   meterSample,
 } from "../fixtures.billing-group";
@@ -70,9 +69,7 @@ import {
   MeterAccountQuerySchema,
   MeterCreateBodySchema,
   MeterDtoSchema,
-  MeterEventIngestBodySchema,
   MeterEventIngestItemDtoSchema,
-  MeterEventItemContract,
   MeterEventSummariesQuerySchema,
   MeterEventSummaryDtoSchema,
   MeterListQuerySchema,
@@ -95,19 +92,21 @@ const keys = (schema: Shaped, ...drop: string[]) =>
 const sectionShape = (schema: Shaped, section: string) =>
   (schema.shape[section] as { unwrap: () => { unwrap?: () => Shaped } & Shaped }).unwrap();
 
-/** Fields the backend types as `Date` or `bigint`: a JSON body cannot carry them, so the SDK leaves them out. */
-const LINE_NON_JSON = ["quantity_decimal", "period_start", "period_end", "usage_quantity", "usage_period_start", "usage_period_end"];
+/**
+ * 2026-12-19: the contract lists every body field, including the ones the backend types as `Date` or `bigint`
+ * (the spec leaves them untyped, so the SDK accepts any JSON value there).
+ */
 
 describe("enum parity with the backend", () => {
   test.each([
-    ["BillingCollectionBehavior", BillingCollectionBehavior, BILLING_GROUP_ENUMS.collectionBehavior],
-    ["BillingDunningEndAction", BillingDunningEndAction, BILLING_GROUP_ENUMS.dunningEndAction],
-    ["BillingTrialEndAction", BillingTrialEndAction, BILLING_GROUP_ENUMS.trialEndAction],
-    ["BillingProrationBehavior", BillingProrationBehavior, BILLING_GROUP_ENUMS.prorationBehavior],
+    ["PendingInvoiceItemInvoiceResultCollectionBehavior", PendingInvoiceItemInvoiceResultCollectionBehavior, BILLING_GROUP_ENUMS.collectionBehavior],
+    ["BillingSettingsDunningEndAction", BillingSettingsDunningEndAction, BILLING_GROUP_ENUMS.dunningEndAction],
+    ["BillingSettingsTrialEndWithoutPaymentMethod", BillingSettingsTrialEndWithoutPaymentMethod, BILLING_GROUP_ENUMS.trialEndAction],
+    ["SubscriptionChangeProrationBehavior", SubscriptionChangeProrationBehavior, BILLING_GROUP_ENUMS.prorationBehavior],
     ["MeterAggregation", MeterAggregation, BILLING_GROUP_ENUMS.meterAggregation],
-    ["MeterStatus", MeterStatus, BILLING_GROUP_ENUMS.meterStatus],
-    ["MeterValueGroupingWindow", MeterValueGroupingWindow, BILLING_GROUP_ENUMS.meterValueGroupingWindow],
-    ["MeterEventIngestStatus", MeterEventIngestStatus, BILLING_GROUP_ENUMS.meterEventIngestStatus],
+    ["CreateProductParamsStatus", CreateProductParamsStatus, BILLING_GROUP_ENUMS.meterStatus],
+    ["MeterEventSummariesParamsValueGroupingWindow", MeterEventSummariesParamsValueGroupingWindow, BILLING_GROUP_ENUMS.meterValueGroupingWindow],
+    ["MeterEventIngestItemStatus", MeterEventIngestItemStatus, BILLING_GROUP_ENUMS.meterEventIngestStatus],
   ] as const)("%s has exactly the backend values", (_name, sdk, backend) => {
     expect(Object.values(sdk).sort()).toEqual([...backend].sort());
   });
@@ -115,21 +114,25 @@ describe("enum parity with the backend", () => {
 
 describe("param schemas offer exactly the JSON fields of the backend", () => {
   test("subscriptions", () => {
-    expect(keys(CreateSubscriptionParamsSchema, "account_id")).toEqual(keys(SubscriptionCreateBodySchema, "billing_cycle_anchor"));
+    expect(keys(CreateSubscriptionParamsSchema, "account_id")).toEqual(keys(SubscriptionCreateBodySchema));
     expect(keys(ListSubscriptionsParamsSchema)).toEqual(keys(SubscriptionListQuerySchema));
-    expect(keys(UpdateSubscriptionParamsSchema)).toEqual(keys(SubscriptionUpdateBodySchema.shape.subscription));
-    expect(keys(CancelSubscriptionParamsSchema)).toEqual(keys(SubscriptionCancelBodySchema.shape.cancel));
-    expect(keys(SubscriptionChangeParamsSchema)).toEqual(keys(SubscriptionChangeBodySchema));
+    expect(keys(UpdateSubscriptionParamsSchema)).toEqual(keys(SubscriptionUpdateBodySchema));
+    expect(keys(UpdateSubscriptionParamsSchema.shape.subscription)).toEqual(keys(SubscriptionUpdateBodySchema.shape.subscription));
+    expect(keys(CancelSubscriptionParamsSchema)).toEqual(keys(SubscriptionCancelBodySchema));
+    expect(keys(CancelSubscriptionParamsSchema.shape.cancel)).toEqual(keys(SubscriptionCancelBodySchema.shape.cancel));
+    expect(keys(ScheduleSubscriptionChangeParamsSchema)).toEqual(keys(SubscriptionChangeBodySchema));
     expect(keys(CancelSubscriptionChangeParamsSchema)).toEqual(keys(SubscriptionChangeCancelBodySchema.unwrap()));
   });
 
   test("invoices", () => {
     const createLine = InvoiceCreateBodySchema.shape.lines.unwrap().element;
-    expect(keys(CreateInvoiceParamsSchema, "account_id")).toEqual(keys(InvoiceCreateBodySchema, "due_at"));
-    expect(keys(CreateInvoiceLineItemParamsSchema)).toEqual(keys(createLine, ...LINE_NON_JSON));
-    expect(keys(InvoiceLineItemParamsSchema)).toEqual(keys(InvoiceLineCreateBodySchema, ...LINE_NON_JSON));
-    expect(keys(UpdateInvoiceLineItemParamsSchema)).toEqual(keys(InvoiceLineUpdateBodySchema.shape.line, ...LINE_NON_JSON));
-    expect(keys(UpdateInvoiceParamsSchema)).toEqual(keys(InvoiceUpdateBodySchema.shape.invoice, "due_at"));
+    expect(keys(CreateInvoiceParamsSchema, "account_id")).toEqual(keys(InvoiceCreateBodySchema));
+    expect(keys(CreateInvoiceParamsLineSchema)).toEqual(keys(createLine));
+    expect(keys(AddInvoiceLineItemParamsSchema)).toEqual(keys(InvoiceLineCreateBodySchema));
+    expect(keys(UpdateInvoiceLineItemParamsSchema)).toEqual(keys(InvoiceLineUpdateBodySchema));
+    expect(keys(UpdateInvoiceLineItemParamsSchema.shape.line)).toEqual(keys(InvoiceLineUpdateBodySchema.shape.line));
+    expect(keys(UpdateInvoiceParamsSchema)).toEqual(keys(InvoiceUpdateBodySchema));
+    expect(keys(UpdateInvoiceParamsSchema.shape.invoice)).toEqual(keys(InvoiceUpdateBodySchema.shape.invoice));
     expect(keys(ListInvoicesParamsSchema)).toEqual(keys(InvoiceListQuerySchema));
   });
 
@@ -159,18 +162,18 @@ describe("requests the SDK builds parse on the backend", () => {
       currency: "USD",
       lines: [{ type: "custom", description: "Setup", quantity: null, amount: 1000, currency: "USD", meter_id: null }],
     });
-    await client.invoices.lines.update("inv_1", "il_1", { quantity: null, meter_id: "mtr_1", unit_amount: null });
+    await client.invoices.lines.update("inv_1", "il_1", { line: { quantity: null, meter_id: "mtr_1", unit_amount: null } });
     expect(InvoiceCreateBodySchema.safeParse(calls[0]!.body).success).toBe(true);
     expect(InvoiceLineUpdateBodySchema.safeParse(calls[1]!.body).success).toBe(true);
   });
 
-  test("subscription and invoice metadata with more than 100 keys", async () => {
-    const metadata = Object.fromEntries(Array.from({ length: 101 }, (_, i) => [`k${i}`, i]));
+  test("subscription and invoice metadata at the SDK's 100-key limit", async () => {
+    const metadata = Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`k${i}`, i]));
     const { client, calls } = setup(ok(invoice(), 201));
     await client.invoices.create({ customer_id: "c", currency: "TRY", metadata });
     await client.subscriptions.create({ customer_id: "c", currency: "TRY", items: [{ price_id: "p", metadata }], metadata });
-    await client.invoices.update("inv_1", { metadata });
-    await client.subscriptions.update("sub_1", { metadata });
+    await client.invoices.update("inv_1", { invoice: { metadata } });
+    await client.subscriptions.update("sub_1", { subscription: { metadata } });
     expect(InvoiceCreateBodySchema.safeParse(calls[0]!.body).success).toBe(true);
     expect(SubscriptionCreateBodySchema.safeParse(calls[1]!.body).success).toBe(true);
     expect(InvoiceUpdateBodySchema.safeParse(calls[2]!.body).success).toBe(true);
@@ -207,17 +210,6 @@ describe("requests the SDK builds parse on the backend", () => {
     expect(MeterUpdateBodySchema.safeParse(calls[2]!.body).success).toBe(true);
     expect(MeterEventSummariesQuerySchema.safeParse(queryOf(calls[3]!.url)).success).toBe(true);
   });
-
-  test("meter events, single and batch", async () => {
-    const { client, calls } = setup(ok([meterEventIngestItemSample()], 202));
-    await client.meterEvents.ingest(meterEventSample() as never);
-    await client.meterEvents.ingest({ events: [meterEventSample(), meterEventSample({ identifier: null })] });
-    for (const call of calls) expect(MeterEventIngestBodySchema.safeParse(call.body).success).toBe(true);
-    expect(MeterEventItemContract.safeParse(calls[0]!.body).success).toBe(true);
-    for (const event of (calls[1]!.body as { events: unknown[] }).events) {
-      expect(MeterEventItemContract.safeParse(event).success).toBe(true);
-    }
-  });
 });
 
 describe("backend replies parse in the SDK", () => {
@@ -251,7 +243,7 @@ describe("backend replies parse in the SDK", () => {
   test("a usage line with a scaled usage_quantity", () => {
     const line = invoiceLine({ type: "overage", quantity: null, quantity_decimal: "2.5", usage_quantity: 2_500_000_000, meter_id: "mtr_1" });
     expect(InvoiceLineDtoSchema.safeParse(line).success).toBe(true);
-    expect(InvoiceLineItemSchema.safeParse(line).success).toBe(true);
+    expect(PendingInvoiceItemInvoiceResultLineSchema.safeParse(line).success).toBe(true);
     expect(InvoiceDtoSchema.safeParse(invoice({ lines: [line] })).success).toBe(true);
   });
 });

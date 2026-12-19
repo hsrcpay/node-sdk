@@ -8,6 +8,7 @@
       "package-name": "@hsrcpay/sdk",
       "include-component-in-tag": false,
       "bump-minor-pre-major": true,
+      "release-as": "2.0.0",
       "changelog-path": "CHANGELOG.md",
       "changelog-sections": [
         { "type": "feat", "section": "Features" },

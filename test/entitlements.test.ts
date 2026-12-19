@@ -5,7 +5,7 @@ import { KeyKind } from "../src/core/key";
 import { CustomerCreditsResource } from "../src/modules/customer-credits";
 import { CustomerEntitlementsResource, EntitlementsResource } from "../src/modules/entitlements";
 import { FeaturesResource } from "../src/modules/features";
-import { MeterEventsResource, MetersResource } from "../src/modules/meters";
+import { MetersResource } from "../src/modules/meters";
 import { ProductFeaturesResource } from "../src/modules/product-features";
 import {
   checkAllowed,
@@ -16,7 +16,6 @@ import {
   customerCreditTransaction,
   feature,
   grant,
-  ingestItem,
   meter,
   meterSummary,
   productFeature,
@@ -90,12 +89,10 @@ describe("features", () => {
     expect(archived.status).toBe("archived");
   });
 
-  test("rejects an invalid lookup key before any request", () => {
+  test("rejects a lookup key that is empty or longer than 128 characters before any request", () => {
     const { http, calls } = setup(ok(feature()));
-    invalid(
-      () => new FeaturesResource(http).create({ lookup_key: "Seats", name: "Seats", type: "capacity" }),
-      "features.create params",
-    );
+    invalid(() => new FeaturesResource(http).create({ lookup_key: "", name: "Seats", type: "capacity" }), "features.create params");
+    invalid(() => new FeaturesResource(http).create({ lookup_key: "s".repeat(129), name: "Seats", type: "capacity" }), "lookup_key");
     expect(calls).toHaveLength(0);
   });
 });
@@ -173,21 +170,20 @@ describe("entitlements check", () => {
     });
   });
 
-  test("rejects a call with two customer references", () => {
+  test("rejects an empty reference, a zero quantity and an over-long idempotency key", () => {
     const { http, calls } = setup(ok(checkAllowed()));
-    invalid(
-      () => new EntitlementsResource(http).check({ customer_id: "cus_1", customer_external_reference: "ext", lookup_key: "seats" }),
-      "entitlements.check params",
-    );
+    const check = new EntitlementsResource(http);
+    invalid(() => check.check({ customer_id: "", lookup_key: "seats" }), "customer_id");
+    invalid(() => check.check({ customer_id: "cus_1", lookup_key: "seats", quantity: 0 }), "quantity");
+    invalid(() => check.check({ customer_id: "cus_1", lookup_key: "credits", consume: true, idempotency_key: "k".repeat(256) }), "idempotency_key");
     expect(calls).toHaveLength(0);
   });
 
-  test("rejects consume without an idempotency key", () => {
-    const { http } = setup(ok(checkAllowed()));
-    invalid(
-      () => new EntitlementsResource(http).check({ customer_id: "cus_1", lookup_key: "credits", consume: true }),
-      "idempotency_key is required",
-    );
+  test("which customer reference and whether consume needs a key are checked by the API", async () => {
+    const { http, calls } = setup(fail(400, "idempotency_key is required to consume", {}, { code: "validation_failed", param: "idempotency_key" }));
+    const error = (await new EntitlementsResource(http).check({ customer_id: "cus_1", lookup_key: "credits", consume: true }).catch((e: unknown) => e)) as HsrcpayApiError;
+    expect(error.param).toBe("idempotency_key");
+    expect(calls[0]?.body).toEqual({ customer_id: "cus_1", lookup_key: "credits", consume: true });
   });
 });
 
@@ -206,14 +202,14 @@ describe("customer entitlements", () => {
     expect(calls[0]?.url).toBe("http://api.test/v1/customers/cus_1/entitlement-grants?page=1&limit=10");
   });
 
-  test("grants create serializes Date values as ISO strings", async () => {
+  test("grants create sends the start and the expiry as ISO strings", async () => {
     const { http, calls } = setup(ok(grant({ mode: "replace", reason: "deal" }), 201));
     await new CustomerEntitlementsResource(http).grants.create("cus_1", {
       feature_id: "feat_1",
       value: { type: "boolean" },
       mode: "replace",
       reason: "deal",
-      starts_at: new Date("2026-02-01T00:00:00.000Z"),
+      starts_at: new Date("2026-02-01T00:00:00.000Z").toISOString(),
       expires_at: "2026-03-01T00:00:00.000Z",
     });
     expect(calls[0]?.method).toBe("POST");
@@ -228,18 +224,18 @@ describe("customer entitlements", () => {
     });
   });
 
-  test("grants create rejects an expiry before the start", () => {
+  test("grants create refuses a Date object: the contract takes ISO strings", () => {
     const { http, calls } = setup(ok(grant(), 201));
     invalid(
       () =>
         new CustomerEntitlementsResource(http).grants.create("cus_1", {
           feature_id: "feat_1",
           value: { type: "boolean" },
-          starts_at: "2026-02-01T00:00:00.000Z",
-          expires_at: "2026-01-01T00:00:00.000Z",
+          starts_at: new Date("2026-02-01T00:00:00.000Z") as never,
         }),
-      "expires_at must be after starts_at",
+      "starts_at",
     );
+    invalid(() => new CustomerEntitlementsResource(http).grants.create("cus_1", { feature_id: "feat_1", value: { type: "unlimited" } as never }), "value");
     expect(calls).toHaveLength(0);
   });
 
@@ -257,9 +253,10 @@ describe("customer entitlements", () => {
     expect(queryOf(calls[0]!.url)).toEqual({ feature: "ai_tokens", limit: "100" });
   });
 
-  test("credit ledger list rejects a limit above 100", () => {
+  test("credit ledger list rejects an empty feature and a zero limit", () => {
     const { http, calls } = setup(page([]));
-    invalid(() => new CustomerEntitlementsResource(http).creditLedger.list("cus_1", { limit: 101 }), "customers.entitlements.creditLedger.list params");
+    invalid(() => new CustomerEntitlementsResource(http).creditLedger.list("cus_1", { feature: "" }), "customers.entitlements.creditLedger.list params");
+    invalid(() => new CustomerEntitlementsResource(http).creditLedger.list("cus_1", { limit: 0 }), "customers.entitlements.creditLedger.list params");
     expect(calls).toHaveLength(0);
   });
 
@@ -276,18 +273,15 @@ describe("customer entitlements", () => {
     expect(calls[0]?.body).toEqual({ feature: "ai_tokens", amount: "-5", reason: "support credit", idempotency_key: "adj-1" });
   });
 
-  test.each(["0", "-0", "0.000", "-0.000000000", "00"])("credit ledger adjust rejects the zero amount %p before sending", (amount) => {
+  test.each([
+    [{ amount: "" }, "amount"],
+    [{ reason: "no" }, "reason"],
+    [{ reason: "r".repeat(501) }, "reason"],
+    [{ feature: "" }, "feature"],
+  ])("credit ledger adjust rejects %j before sending", (override, fragment) => {
     const { http, calls } = setup(ok(creditAdjustment(), 201));
-    invalid(
-      () =>
-        new CustomerEntitlementsResource(http).creditLedger.adjust("cus_1", {
-          feature: "ai_tokens",
-          amount,
-          reason: "support credit",
-          idempotency_key: "adj-1",
-        }),
-      "must be non-zero",
-    );
+    const params = { feature: "ai_tokens", amount: "5", reason: "support credit", idempotency_key: "adj-1", ...override };
+    invalid(() => new CustomerEntitlementsResource(http).creditLedger.adjust("cus_1", params), fragment);
     expect(calls).toHaveLength(0);
   });
 
@@ -332,12 +326,12 @@ describe("meters", () => {
     expect(calls[0]?.body).toEqual({ event_name: "api.call", display_name: "API calls", aggregation: "sum" });
   });
 
-  test("rejects an event name with capitals", () => {
+  test("rejects an empty or over-long event name and an unknown aggregation", () => {
     const { http, calls } = setup(ok(meter(), 201));
-    invalid(
-      () => new MetersResource(http).create({ event_name: "API.Call", display_name: "x", aggregation: "sum" }),
-      "meters.create params",
-    );
+    const meters = new MetersResource(http);
+    invalid(() => meters.create({ event_name: "", display_name: "x", aggregation: "sum" }), "meters.create params");
+    invalid(() => meters.create({ event_name: "e".repeat(129), display_name: "x", aggregation: "sum" }), "event_name");
+    invalid(() => meters.create({ event_name: "api.call", display_name: "x", aggregation: "avg" as never }), "aggregation");
     expect(calls).toHaveLength(0);
   });
 
@@ -382,61 +376,12 @@ describe("meters", () => {
     });
   });
 
-  test("event summaries reject a time without offset", () => {
+  test("event summaries require the customer and both ends of the range", () => {
     const { http, calls } = setup(ok([meterSummary()]));
-    invalid(
-      () =>
-        new MetersResource(http).eventSummaries("met_1", {
-          customer_id: "cus_1",
-          start_time: "2026-01-01T00:00:00",
-          end_time: "2026-01-02T00:00:00Z",
-        }),
-      "meters.eventSummaries params",
-    );
-    expect(calls).toHaveLength(0);
-  });
-});
-
-describe("meter events", () => {
-  const event = {
-    event_name: "api.call",
-    timestamp: "2026-01-01T10:00:00.000Z",
-    identifier: "req_1",
-    payload: { customer_id: "cus_1", value: 1 },
-  };
-
-  test("a batch posts the events and returns one result per event", async () => {
-    const { http, calls } = setup(
-      ok([ingestItem(), ingestItem({ index: 1, id: null, status: "duplicate" }), ingestItem({ index: 2, id: null, status: "invalid", error: { code: "timestamp_out_of_range", message: "old" } })], 202),
-    );
-    const items = await new MeterEventsResource(http).ingest({ account_id: "acc_1", events: [event, event, event] });
-    expect(items.map((item) => item.status)).toEqual(["accepted", "duplicate", "invalid"]);
-    expect(calls[0]?.url).toBe("http://api.test/v1/billing/meter-events?account_id=acc_1");
-    expect(calls[0]?.body).toEqual({ events: [event, event, event] });
-  });
-
-  test("a single event is the body itself, without account_id", async () => {
-    const { http, calls } = setup(ok([ingestItem()], 202));
-    await new MeterEventsResource(http).ingest({ account_id: "acc_1", ...event });
-    expect(calls[0]?.url).toBe("http://api.test/v1/billing/meter-events?account_id=acc_1");
-    expect(calls[0]?.body).toEqual(event);
-  });
-
-  test("a single invalid event fails with the API error", async () => {
-    const { http } = setup(fail(400, "invalid event"));
-    let thrown: unknown;
-    try {
-      await new MeterEventsResource(http).ingest(event);
-    } catch (e) {
-      thrown = e;
-    }
-    expect(thrown).toBeInstanceOf(HsrcpayApiError);
-  });
-
-  test("a batch above 500 events is rejected before any request", () => {
-    const { http, calls } = setup(ok([], 202));
-    const events = Array.from({ length: 501 }, () => event);
-    invalid(() => new MeterEventsResource(http).ingest({ events }), "meterEvents.ingest params");
+    const meters = new MetersResource(http);
+    invalid(() => meters.eventSummaries("met_1", { customer_id: "cus_1", start_time: "2026-01-01T00:00:00Z" } as never), "end_time");
+    invalid(() => meters.eventSummaries("met_1", { start_time: "a", end_time: "b" } as never), "customer_id");
+    invalid(() => meters.eventSummaries("met_1", { customer_id: "c", start_time: "a", end_time: "b", value_grouping_window: "week" as never }), "value_grouping_window");
     expect(calls).toHaveLength(0);
   });
 });
@@ -469,12 +414,10 @@ describe("customer credits", () => {
     expect(calls[0]?.body).toEqual({ currency: "USD", amount: 500, reason: "MANUAL", metadata: { ticket: "T-1" } });
   });
 
-  test("issue rejects a zero amount", () => {
+  test("issue rejects a missing reason and an unknown currency", () => {
     const { http, calls } = setup(ok(customerCreditTransaction()));
-    invalid(
-      () => new CustomerCreditsResource(http).issue("cus_1", { currency: "USD", amount: 0, reason: "MANUAL" }),
-      "customers.credits.issue params",
-    );
+    invalid(() => new CustomerCreditsResource(http).issue("cus_1", { currency: "USD", amount: 1 } as never), "customers.credits.issue params");
+    invalid(() => new CustomerCreditsResource(http).issue("cus_1", { currency: "XYZ" as never, amount: 1, reason: "MANUAL" }), "currency");
     expect(calls).toHaveLength(0);
   });
 
@@ -494,9 +437,9 @@ describe("customer credits", () => {
     expect(calls[0]?.body).toEqual({ currency: "USD", amount: "-100" });
   });
 
-  test("adjust rejects a zero amount", () => {
+  test("adjust rejects an unknown reason", () => {
     const { http, calls } = setup(ok(customerCreditTransaction({ type: "ADJUST" })));
-    invalid(() => new CustomerCreditsResource(http).adjust("cus_1", { currency: "USD", amount: 0 }), "customers.credits.adjust params");
+    invalid(() => new CustomerCreditsResource(http).adjust("cus_1", { currency: "USD", amount: 1, reason: "GIFT" as never }), "customers.credits.adjust params");
     expect(calls).toHaveLength(0);
   });
 });

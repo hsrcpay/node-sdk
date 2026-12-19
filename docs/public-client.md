@@ -14,7 +14,8 @@ import { HsrcpayPublicClient } from "@hsrcpay/sdk";
 const hsrcpay = new HsrcpayPublicClient({ publishableKey: "pk_test_..." });
 
 const session = await hsrcpay.checkoutSessions.retrieveByToken(token);
-const { payment } = await hsrcpay.checkoutSessions.prepare(token, { payer: { email } });
+const prepared = await hsrcpay.checkoutSessions.prepare(token, { payer: { email } });
+const payment = prepared.payment as { id: string }; // the contract leaves `payment` untyped
 const { confirmResult } = await hsrcpay.payments.confirm(payment.id, { payment_method: { type: "card", data: card } });
 ```
 

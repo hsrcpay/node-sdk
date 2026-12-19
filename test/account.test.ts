@@ -61,10 +61,10 @@ const invalidAsync = async (run: () => Promise<unknown>, fragment: string) => {
 };
 
 describe("payment links", () => {
-  test("create sends account_id as a query parameter and amounts as decimal strings", async () => {
+  test("create sends account_id as a query parameter and the amounts as the decimal strings the API reads", async () => {
     const { http, calls } = setup(ok(paymentLink(), 201));
     const links = new PaymentLinksResource(http);
-    await links.create({ account_id: "acc_1", name: "Pro monthly", currency: "USD", amount_mode: "FIXED", fixed_amount: 1000 });
+    await links.create({ account_id: "acc_1", name: "Pro monthly", currency: "USD", amount_mode: "FIXED", fixed_amount: "1000" });
     expect(calls[0]?.method).toBe("POST");
     expect(calls[0]?.url).toBe("http://api.test/v1/payment-links?account_id=acc_1");
     expect(calls[0]?.body).toEqual({
@@ -81,9 +81,9 @@ describe("payment links", () => {
       name: "Donation",
       currency: "TRY",
       amount_mode: "CUSTOMER_INPUT",
-      customer_input_min: 0,
-      customer_input_max: 50000,
-      customer_input_preset: 5000,
+      customer_input_min: "0",
+      customer_input_max: "50000",
+      customer_input_preset: "5000",
       collect_address: "BILLING",
       collect_phone: true,
       after_completion_type: "MESSAGE",
@@ -108,31 +108,22 @@ describe("payment links", () => {
     });
   });
 
-  test("create rejects a FIXED link without fixed_amount before sending", async () => {
-    const { http, calls } = setup(ok(paymentLink(), 201));
-    invalid(
-      () => new PaymentLinksResource(http).create({ name: "Pro", currency: "USD", amount_mode: "FIXED" }),
-      "fixed_amount is required when amount_mode is FIXED",
-    );
-    expect(calls).toHaveLength(0);
+  test("a FIXED link without fixed_amount is checked by the API", async () => {
+    const { http, calls } = setup(fail(400, "fixed_amount is required when amount_mode is FIXED", {}, { code: "validation_failed", param: "fixed_amount" }));
+    const error = (await new PaymentLinksResource(http).create({ name: "Pro", currency: "USD", amount_mode: "FIXED" }).catch((e: unknown) => e)) as HsrcpayApiError;
+    expect(error.status).toBe(400);
+    expect(error.param).toBe("fixed_amount");
+    expect(calls[0]?.body).toEqual({ name: "Pro", currency: "USD", amount_mode: "FIXED" });
   });
 
-  test("create rejects a zero amount and an empty name", async () => {
+  test("create rejects an empty or over-long name, an unknown amount mode and an unknown currency", async () => {
     const { http, calls } = setup(ok(paymentLink(), 201));
     const links = new PaymentLinksResource(http);
-    invalid(() => links.create({ name: "Pro", currency: "USD", amount_mode: "FIXED", fixed_amount: 0 }), "fixed_amount");
     invalid(() => links.create({ name: "", currency: "USD", amount_mode: "LINE_ITEMS" }), "name");
-    expect(calls).toHaveLength(0);
-  });
-
-  test("create rejects REDIRECT without a URL and an unknown currency", async () => {
-    const { http, calls } = setup(ok(paymentLink(), 201));
-    const links = new PaymentLinksResource(http);
-    invalid(
-      () => links.create({ name: "Pro", currency: "USD", amount_mode: "LINE_ITEMS", after_completion_type: "REDIRECT" }),
-      "after_completion_url is required when after_completion_type is REDIRECT",
-    );
-    invalid(() => links.create({ name: "Pro", currency: "JPY" as "USD", amount_mode: "LINE_ITEMS" }), "currency");
+    invalid(() => links.create({ name: "n".repeat(256), currency: "USD", amount_mode: "LINE_ITEMS" }), "name");
+    invalid(() => links.create({ name: "Pro", currency: "USD", amount_mode: "FREE" as never }), "amount_mode");
+    invalid(() => links.create({ name: "Pro", currency: "XYZ" as "USD", amount_mode: "LINE_ITEMS" }), "currency");
+    invalid(() => links.create({ name: "Pro", currency: "USD", amount_mode: "LINE_ITEMS", after_completion_type: "CLOSE" as never }), "after_completion_type");
     expect(calls).toHaveLength(0);
   });
 
@@ -162,12 +153,19 @@ describe("payment links", () => {
     expect(calls[0]?.body).toEqual({ status: "INACTIVE", after_completion_url: null });
   });
 
-  test("update rejects an empty patch and the EXPIRED status", async () => {
+  test("update rejects the EXPIRED status and unknown fields", async () => {
     const { http, calls } = setup(ok(paymentLink()));
     const links = new PaymentLinksResource(http);
-    invalid(() => links.update("pl_1", {}), "must contain at least one field to update");
     invalid(() => links.update("pl_1", { status: "EXPIRED" as "ACTIVE" }), "status");
+    invalid(() => links.update("pl_1", { line_items: [] } as never), "line_items");
     expect(calls).toHaveLength(0);
+  });
+
+  test("an empty update is sent as is; the API decides", async () => {
+    const { http, calls } = setup(ok(paymentLink()));
+    await new PaymentLinksResource(http).update("pl_1", {});
+    expect(calls[0]?.body).toEqual({});
+    expect(calls[0]?.headers["Idempotency-Key"]).toBeUndefined();
   });
 
   test("archive posts to the archive action without a body", async () => {
@@ -242,10 +240,10 @@ describe("billing settings", () => {
     expect(calls[0]?.body).toEqual({ invoice: { number_prefix: "ACME" }, collection: { days_until_due: 14 } });
   });
 
-  test("update rejects an invalid invoice prefix and a retry schedule longer than 8", async () => {
+  test("update rejects a retry schedule longer than 8 and an unknown section", async () => {
     const { http, calls } = setup(ok(billingSettings()));
     const service = new BillingSettingsResource(http);
-    invalid(() => service.update({ invoice: { number_prefix: "inv" } }), "number_prefix");
+    invalid(() => service.update({ invoice: { prefix: "INV" } } as never), "invoice");
     invalid(() => service.update({ dunning: { retry_schedule_days: [1, 2, 3, 4, 5, 6, 7, 8, 9] } }), "retry_schedule_days");
     expect(calls).toHaveLength(0);
   });
@@ -255,7 +253,8 @@ describe("account", () => {
   test("retrieve reads one account by id", async () => {
     const { http, calls } = setup(ok(account()));
     const result = await new AccountResource(http).retrieve("acc_1");
-    expect(result.currency).toBe("TRY");
+    expect(result.country).toBe("TR");
+    expect(result.platform_billing_currency).toBe("USD");
     expect(calls[0]?.url).toBe("http://api.test/v1/accounts/acc_1");
   });
 
@@ -305,21 +304,28 @@ describe("account", () => {
     const { http, calls } = setup(ok(accountSettings()));
     await new AccountResource(http).settings.update("acc_1", {
       changes: { "currencies.default": "USD", "ingest.inbox_retention": null },
-      expected: { "currencies.default": null },
+      expected: { "currencies.default": "TRY" },
     });
     expect(calls[0]?.method).toBe("PATCH");
     expect(calls[0]?.url).toBe("http://api.test/v1/accounts/acc_1/settings");
     expect(calls[0]?.body).toEqual({
       changes: { "currencies.default": "USD", "ingest.inbox_retention": null },
-      expected: { "currencies.default": null },
+      expected: { "currencies.default": "TRY" },
     });
+    expect(calls[0]?.headers["Idempotency-Key"]).toBeUndefined();
   });
 
-  test("settings update refuses sensitive keys before sending, for any value", async () => {
+  test("a sensitive setting is refused by the API with step_up_required", async () => {
+    const { http, calls } = setup(fail(403, "Changing this setting needs a step-up", {}, { code: "step_up_required", param: "changes.card_data.cache_ttl" }));
+    const error = (await new AccountResource(http).settings.update("acc_1", { changes: { "card_data.cache_ttl": 300 } }).catch((e: unknown) => e)) as HsrcpayApiError;
+    expect(error.status).toBe(403);
+    expect(error.errorCode).toBe("step_up_required");
+    expect(calls[0]?.body).toEqual({ changes: { "card_data.cache_ttl": 300 } });
+  });
+
+  test("settings update requires changes", async () => {
     const { http, calls } = setup(ok(accountSettings()));
-    const settings = new AccountResource(http).settings;
-    invalid(() => settings.update("acc_1", { changes: { "card_data.cache_ttl": 300 } }), "card_data.cache_ttl is sensitive");
-    invalid(() => settings.update("acc_1", { changes: { "payments.auto_reverse_duplicate_success": null } }), "sensitive");
+    invalid(() => new AccountResource(http).settings.update("acc_1", {} as never), "changes");
     expect(calls).toHaveLength(0);
   });
 
@@ -341,7 +347,7 @@ describe("account", () => {
     expect(calls).toHaveLength(0);
   });
 
-  test("activity list joins actor types, sends the cursor and returns the page", async () => {
+  test("activity list sends actor types as repeated values, the cursor and returns the page", async () => {
     const { http, calls } = setup(ok(activityPage([activityEvent()], "2001")));
     const result = await new AccountResource(http).activity.list("acc_1", {
       action: "payment_link.create",
@@ -353,22 +359,26 @@ describe("account", () => {
       actor_id: "ski_1",
     });
     expect(result.next_cursor).toBe("2001");
-    expect(result.entries[0]?.actor.type).toBe("API_KEY");
+    expect((result.entries[0]?.actor as { type: string }).type).toBe("API_KEY");
     expect(calls[0]?.url.split("?")[0]).toBe("http://api.test/v1/accounts/acc_1/activity");
+    expect(new URL(calls[0]!.url).searchParams.getAll("actor_type")).toEqual(["API_KEY", "USER"]);
     expect(queryOf(calls[0]!.url)).toEqual({
       action: "payment_link.create",
       from: "2026-01-01T00:00:00Z",
       to: "2026-02-01T00:00:00+03:00",
       starting_after: "2002",
       limit: "25",
-      actor_type: "API_KEY,USER",
+      actor_type: "USER",
       actor_id: "ski_1",
     });
   });
 
-  test("activity list rejects a cursor that is not digits", async () => {
+  test("activity list rejects an unknown actor type, more than 9 actor types and a limit above 100", async () => {
     const { http, calls } = setup(ok(activityPage()));
-    invalid(() => new AccountResource(http).activity.list("acc_1", { starting_after: "abc" }), "starting_after");
+    const activity = new AccountResource(http).activity;
+    invalid(() => activity.list("acc_1", { actor_type: ["ROBOT" as never] }), "actor_type");
+    invalid(() => activity.list("acc_1", { actor_type: Array(10).fill("USER") }), "actor_type");
+    invalid(() => activity.list("acc_1", { limit: 101 }), "limit");
     expect(calls).toHaveLength(0);
   });
 
@@ -477,20 +487,18 @@ describe("reports", () => {
     expect(queryOf(calls[0]!.url)).toEqual({ account_id: "acc_1", from: "2026-01-01", to: "2026-01-31", currency: "USD" });
   });
 
-  test("payments summary accepts a 366 day range and rejects 367", async () => {
-    const { http, calls } = setup(ok(paymentsSummary()));
-    const reports = new ReportsResource(http);
-    await reports.paymentsSummary({ from: "2026-01-01", to: "2027-01-01" });
-    expect(calls).toHaveLength(1);
-    invalid(() => reports.paymentsSummary({ from: "2026-01-01", to: "2027-01-02" }), "must not exceed 366 days");
-    expect(calls).toHaveLength(1);
+  test("payments summary leaves the range checks to the API", async () => {
+    const { http, calls } = setup(fail(400, "The range must not exceed 366 days", {}, { code: "validation_failed", param: "to" }));
+    const error = (await new ReportsResource(http).paymentsSummary({ from: "2026-01-01", to: "2027-01-02" }).catch((e: unknown) => e)) as HsrcpayApiError;
+    expect(error.param).toBe("to");
+    expect(queryOf(calls[0]!.url)).toEqual({ from: "2026-01-01", to: "2027-01-02" });
   });
 
-  test("payments summary rejects an inverted range and a date that does not exist", async () => {
+  test("payments summary rejects an unknown currency and unknown keys", async () => {
     const { http, calls } = setup(ok(paymentsSummary()));
     const reports = new ReportsResource(http);
-    invalid(() => reports.paymentsSummary({ from: "2026-02-01", to: "2026-01-01" }), "from must not be after to");
-    invalid(() => reports.paymentsSummary({ from: "2026-02-30" }), "from");
+    invalid(() => reports.paymentsSummary({ currency: "XYZ" as never }), "currency");
+    invalid(() => reports.paymentsSummary({ range: "30d" } as never), "range");
     expect(calls).toHaveLength(0);
   });
 

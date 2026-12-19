@@ -21,7 +21,7 @@ export const CUSTOMERS_ENUMS = {
   bankTransferRail: ["eft", "fast", "swift"],
   paymentMethodStatus: ["ACTIVE", "INACTIVE"],
   creditTransactionType: ["ISSUE", "APPLY", "ADJUST"],
-  creditReason: ["PRORATION_DOWNGRADE", "PRORATION_CANCELLATION", "MANUAL", "INVOICE_APPLY"],
+  creditReason: ["PRORATION_DOWNGRADE", "PRORATION_CANCELLATION", "MANUAL", "INVOICE_APPLY", "PENDING_INVOICE_ITEMS"],
   grantMode: ["add", "replace"],
   entitlementSourceType: ["subscription_item", "grant"],
   entitlementCheckCode: ["not_entitled", "limit_reached", "rate_limited", "insufficient_credits"],

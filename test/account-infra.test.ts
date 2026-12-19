@@ -1,8 +1,8 @@
 /** Payment provider catalog, payment provider configs with fee rules and routing, and search. */
 import { describe, expect, test } from "bun:test";
-import { HsrcpayClient, HsrcpayResponseError, HsrcpayValidationError } from "../src";
+import { HsrcpayApiError, HsrcpayClient, HsrcpayResponseError, HsrcpayValidationError } from "../src";
 import * as fx from "./fixtures.account-infra";
-import { mockFetch, ok, page, queryOf, type Reply } from "./helpers";
+import { fail, mockFetch, ok, page, queryOf, type Reply } from "./helpers";
 
 const setup = (...replies: Reply[]) => {
   const mock = mockFetch(...replies);
@@ -63,10 +63,10 @@ describe("payment providers", () => {
     expect(calls[0]?.url).toBe("http://api.test/v1/payment-providers");
   });
 
-  test("sandbox_mode is sent as a string, false included", async () => {
+  test("sandbox_mode is the string \"true\" or \"false\", and \"false\" is sent too", async () => {
     const { client, calls } = setup(page([]));
-    await client.paymentProviders.list({ sandbox_mode: false });
-    await client.paymentProviders.list({ sandbox_mode: true });
+    await client.paymentProviders.list({ sandbox_mode: "false" });
+    await client.paymentProviders.list({ sandbox_mode: "true" });
     expect(queryOf(calls[0]!.url)).toEqual({ sandbox_mode: "false" });
     expect(queryOf(calls[1]!.url)).toEqual({ sandbox_mode: "true" });
   });
@@ -77,19 +77,25 @@ describe("payment providers", () => {
     expect(provider.countries).toBe("global");
     expect(calls[0]?.url).toBe("http://api.test/v1/payment-providers/test_psp");
 
-    await client.paymentProviders.retrieve("test_psp", { sandbox_mode: false });
+    await client.paymentProviders.retrieve("test_psp", { sandbox_mode: "false" });
     expect(calls[1]?.url).toBe("http://api.test/v1/payment-providers/test_psp?sandbox_mode=false");
     await client.paymentProviders.retrieve("test_psp", { account_id: "acc_test_1" });
     expect(calls[2]?.url).toBe("http://api.test/v1/payment-providers/test_psp?account_id=acc_test_1");
   });
 
-  test("rejects account_id with sandbox_mode, unknown kinds and removed filters", () => {
+  test("account_id together with sandbox_mode is refused by the API", async () => {
+    const { client, calls } = setup(fail(400, "Send account_id or sandbox_mode, not both", {}, { code: "validation_failed", param: "sandbox_mode" }));
+    const error = (await client.paymentProviders.retrieve("test_psp", { account_id: "acc_1", sandbox_mode: "false" }).catch((e: unknown) => e)) as HsrcpayApiError;
+    expect(error.param).toBe("sandbox_mode");
+    expect(queryOf(calls[0]!.url)).toEqual({ account_id: "acc_1", sandbox_mode: "false" });
+  });
+
+  test("rejects a boolean sandbox_mode, unknown kinds and removed filters", () => {
     const { client, calls } = setup(page([]));
-    invalid(() => client.paymentProviders.list({ account_id: "acc_1", sandbox_mode: true }), "not both");
-    invalid(() => client.paymentProviders.retrieve("test_psp", { account_id: "acc_1", sandbox_mode: false }), "not both");
+    invalid(() => client.paymentProviders.list({ sandbox_mode: true } as never), "sandbox_mode");
     invalid(() => client.paymentProviders.list({ method_kind: "bnpl" } as never), "method_kind");
     invalid(() => client.paymentProviders.list({ category: "CARD" } as never), "category");
-    invalid(() => client.paymentProviders.retrieve(""), "identifier");
+    invalid(() => client.paymentProviders.retrieve(""), "paymentProviderId");
     expect(calls).toHaveLength(0);
   });
 
@@ -199,7 +205,8 @@ describe("payment provider configs", () => {
   test("routing reads the policy references, with an optional account", async () => {
     const { client, calls } = setup(ok(fx.configRouting()), ok(fx.configRouting({ policy: null, referenced: false, references: [] })));
     const routing = await client.paymentProviderConfigs.routing("ppc_1");
-    expect(routing.references[0]?.strategy).toBe("ordered");
+    expect(routing.references.map((r) => r.target_kind)).toEqual(["config", "cheapest"]);
+    expect(routing.references[1]?.rule_id).toBeNull();
     expect(calls[0]?.method).toBe("GET");
     expect(calls[0]?.url).toBe("http://api.test/v1/payment-provider-configs/ppc_1/routing");
 
@@ -278,16 +285,13 @@ describe("fee rules", () => {
     const { client, calls } = setup(ok(fx.feeRuleView()));
     const feeRules = client.paymentProviderConfigs.feeRules;
     const base = { percent_bps: 100, fixed_minor: 0, fixed_currency: "USD" } as const;
-    invalid(() => feeRules.create("ppc_1", { ...base, installments: 1 }), "installments");
-    invalid(() => feeRules.create("ppc_1", { ...base, percent_bps: 10_001 }), "percent_bps");
-    invalid(() => feeRules.create("ppc_1", { ...base, percent_bps: 2.5 }), "percent_bps");
-    invalid(() => feeRules.create("ppc_1", { ...base, fixed_minor: -1 }), "fixed_minor");
-    invalid(() => feeRules.create("ppc_1", { ...base, fixed_minor: "1.5" }), "fixed_minor");
-    invalid(() => feeRules.create("ppc_1", { ...base, currency: "JPY" } as never), "currency");
+    invalid(() => feeRules.create("ppc_1", { ...base, installments: "1" } as never), "installments");
+    invalid(() => feeRules.create("ppc_1", { ...base, percent_bps: "100" } as never), "percent_bps");
+    invalid(() => feeRules.create("ppc_1", { ...base, fixed_minor: null } as never), "fixed_minor");
     invalid(() => feeRules.create("ppc_1", { ...base, card_origin: "local" } as never), "card_origin");
     invalid(() => feeRules.create("ppc_1", { percent_bps: 100, fixed_minor: 0 } as never), "fixed_currency");
     invalid(() => feeRules.update("ppc_1", "fr_1", { volume_fee: 1 } as never), "volume_fee");
-    invalid(() => feeRules.update("", "fr_1", {}), "configId");
+    invalid(() => feeRules.update("", "fr_1", {}), "paymentProviderConfigId");
     invalid(() => feeRules.delete("ppc_1", ""), "ruleId");
     expect(calls).toHaveLength(0);
   });
@@ -301,33 +305,32 @@ describe("fee rules", () => {
 describe("search", () => {
   test("query sends the text as a path segment and account_id and category as query", async () => {
     const { client, calls } = setup(ok([fx.searchHit()]));
-    const hits = await client.search.query({ query: "ada love", account_id: "acc_1", category: "customer" });
-    expect(hits[0]?.resource).toBe("customer");
-    expect(hits[0]?.id).toBe("cus_1");
+    const hits = await client.search.query("ada love", { account_id: "acc_1", category: "customer" });
+    expect(hits[0]).toEqual(fx.searchHit());
     expect(calls[0]?.method).toBe("GET");
     expect(pathOf(calls[0]!.url)).toBe("/v1/search/ada%20love");
     expect(queryOf(calls[0]!.url)).toEqual({ account_id: "acc_1", category: "customer" });
   });
 
-  test("a provider hit carries an identifier instead of an id", async () => {
-    const { client } = setup(ok([{ resource: "payment_provider", ...fx.paymentProvider() }]));
-    const hits = await client.search.query({ query: "test", account_id: "acc_1", category: "payment_provider" });
-    expect(hits[0]?.identifier).toBe("test_psp");
+  test("hits come back as sent, whatever their resource", async () => {
+    const provider = { resource: "payment_provider", ...fx.paymentProvider() };
+    const { client } = setup(ok([provider, { id: "cus_1" }]));
+    const hits = await client.search.query("test", { account_id: "acc_1" });
+    expect(hits).toEqual([provider, { id: "cus_1" }]);
   });
 
-  test("rejects a short text, a missing account or category and an unknown category", () => {
+  test("requires the text and the account and refuses unknown keys", () => {
     const { client, calls } = setup(ok([]));
-    invalid(() => client.search.query({ query: "ad", account_id: "acc_1", category: "customer" }), "query");
-    invalid(() => client.search.query({ query: "ada", category: "customer" } as never), "account_id");
-    invalid(() => client.search.query({ query: "ada", account_id: "acc_1" } as never), "category");
-    invalid(() => client.search.query({ query: "ada", account_id: "acc_1", category: "invoice" } as never), "category");
+    invalid(() => client.search.query("", { account_id: "acc_1" }), "queryValue");
+    invalid(() => client.search.query("ada", { category: "customer" } as never), "account_id");
+    invalid(() => client.search.query("ada", { account_id: "acc_1", query: "ada" } as never), "query");
     expect(calls).toHaveLength(0);
   });
 
-  test("rejects a hit without resource", async () => {
-    const { client } = setup(ok([{ id: "cus_1" }]));
-    await expect(client.search.query({ query: "ada", account_id: "acc_1", category: "customer" })).rejects.toBeInstanceOf(
-      HsrcpayResponseError,
-    );
+  test("a text shorter than 3 characters is refused by the API", async () => {
+    const { client, calls } = setup(fail(400, "query must be at least 3 characters", {}, { code: "validation_failed", param: "query" }));
+    const error = (await client.search.query("ad", { account_id: "acc_1" }).catch((e: unknown) => e)) as HsrcpayApiError;
+    expect(error.param).toBe("query");
+    expect(pathOf(calls[0]!.url)).toBe("/v1/search/ad");
   });
 });

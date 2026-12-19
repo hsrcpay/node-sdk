@@ -8,7 +8,8 @@
 import z from "zod";
 
 export const BACKEND_ENUMS = {
-  currency: ["USD", "TRY", "EUR", "GBP"],
+  /** The 2026-12-19 contract accepts every currency of the shared `Currency` enum. */
+  currency: ["USD", "TRY", "EUR", "GBP", "JPY", "CHF", "SEK", "NOK", "DKK", "PLN", "CAD", "MXN", "BRL", "RUB"],
   paymentStatus: [
     "CREATED",
     "REQUIRES_PAYMENT_METHOD",
@@ -410,9 +411,16 @@ export const pageEnvelope = <T extends z.ZodType>(item: T) =>
     pages: z.number().int().nonnegative(),
   });
 
-/** `toHandlerResponse` failure body: `{ message, success: false, error: { code, message, details? } }`. */
-export const errorEnvelopeSchema = z.object({
+/** v1 error envelope (API 2026-12-19): `{ success: false, message, error: { type, code, message, param, request_id } }`. */
+export const errorEnvelopeSchema = z.looseObject({
   message: z.string(),
   success: z.literal(false),
-  error: z.object({ code: z.number(), message: z.string(), details: z.unknown().optional() }),
+  error: z.looseObject({
+    type: z.enum(["invalid_request", "authentication", "permission", "not_found", "conflict", "rate_limit", "card_error", "provider_error", "api_error"]),
+    code: z.string(),
+    message: z.string(),
+    param: z.string().nullable(),
+    request_id: z.string().nullable(),
+    details: z.record(z.string(), z.unknown()).optional(),
+  }),
 });

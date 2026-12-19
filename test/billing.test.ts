@@ -1,25 +1,25 @@
 /** Disputes, subscriptions and invoices: request shape, validation, replies and backend contract parity. */
 import { describe, expect, test } from "bun:test";
 import {
-  DisputeOutcome,
+  CloseTestDisputeParamsOutcome,
   DisputeReason,
   DisputeSchema,
   DisputeStatus,
-  DunningStatus,
   HsrcpayApiError,
   HsrcpayClient,
   HsrcpayValidationError,
-  InvoiceCollectionBehavior,
-  InvoiceLineItemType,
-  InvoiceReason,
   InvoiceSchema,
-  InvoiceStatus,
-  PaymentDeclineType,
-  ProrationBehavior,
+  PendingInvoiceItemInvoiceResultCollectionBehavior,
+  PendingInvoiceItemInvoiceResultLineType,
+  PendingInvoiceItemInvoiceResultReason,
+  PendingInvoiceItemInvoiceResultStatus,
+  ScheduleSubscriptionChangeParamsTiming,
+  SubscriptionChangeChangeType,
   SubscriptionChangePaymentBehavior,
+  SubscriptionChangeProrationBehavior,
   SubscriptionChangeStatus,
-  SubscriptionChangeTiming,
-  SubscriptionChangeType,
+  SubscriptionDunningStateLastDeclineType,
+  SubscriptionDunningStateStatus,
   SubscriptionItemStatus,
   SubscriptionSchema,
   SubscriptionStatus,
@@ -89,20 +89,20 @@ describe("enum parity with the backend", () => {
   test.each([
     ["DisputeStatus", DisputeStatus, BILLING_ENUMS.disputeStatus],
     ["DisputeReason", DisputeReason, BILLING_ENUMS.disputeReason],
-    ["DisputeOutcome", DisputeOutcome, BILLING_ENUMS.disputeOutcome],
+    ["CloseTestDisputeParamsOutcome", CloseTestDisputeParamsOutcome, BILLING_ENUMS.disputeOutcome],
     ["SubscriptionStatus", SubscriptionStatus, BILLING_ENUMS.subscriptionStatus],
     ["SubscriptionItemStatus", SubscriptionItemStatus, BILLING_ENUMS.subscriptionItemStatus],
-    ["DunningStatus", DunningStatus, BILLING_ENUMS.dunningStatus],
-    ["PaymentDeclineType", PaymentDeclineType, BILLING_ENUMS.declineType],
-    ["SubscriptionChangeType", SubscriptionChangeType, BILLING_ENUMS.changeType],
+    ["SubscriptionDunningStateStatus", SubscriptionDunningStateStatus, BILLING_ENUMS.dunningStatus],
+    ["SubscriptionDunningStateLastDeclineType", SubscriptionDunningStateLastDeclineType, BILLING_ENUMS.declineType],
+    ["SubscriptionChangeChangeType", SubscriptionChangeChangeType, BILLING_ENUMS.changeType],
     ["SubscriptionChangeStatus", SubscriptionChangeStatus, BILLING_ENUMS.changeStatus],
-    ["SubscriptionChangeTiming", SubscriptionChangeTiming, BILLING_ENUMS.changeTiming],
-    ["ProrationBehavior", ProrationBehavior, BILLING_ENUMS.prorationBehavior],
+    ["ScheduleSubscriptionChangeParamsTiming", ScheduleSubscriptionChangeParamsTiming, BILLING_ENUMS.changeTiming],
+    ["SubscriptionChangeProrationBehavior", SubscriptionChangeProrationBehavior, BILLING_ENUMS.prorationBehavior],
     ["SubscriptionChangePaymentBehavior", SubscriptionChangePaymentBehavior, BILLING_ENUMS.changePaymentBehavior],
-    ["InvoiceCollectionBehavior", InvoiceCollectionBehavior, BILLING_ENUMS.collectionBehavior],
-    ["InvoiceStatus", InvoiceStatus, BILLING_ENUMS.invoiceStatus],
-    ["InvoiceReason", InvoiceReason, BILLING_ENUMS.invoiceReason],
-    ["InvoiceLineItemType", InvoiceLineItemType, BILLING_ENUMS.lineType],
+    ["PendingInvoiceItemInvoiceResultCollectionBehavior", PendingInvoiceItemInvoiceResultCollectionBehavior, BILLING_ENUMS.collectionBehavior],
+    ["PendingInvoiceItemInvoiceResultStatus", PendingInvoiceItemInvoiceResultStatus, BILLING_ENUMS.invoiceStatus],
+    ["PendingInvoiceItemInvoiceResultReason", PendingInvoiceItemInvoiceResultReason, BILLING_ENUMS.invoiceReason],
+    ["PendingInvoiceItemInvoiceResultLineType", PendingInvoiceItemInvoiceResultLineType, BILLING_ENUMS.lineType],
   ] as const)("%s has exactly the backend values", (_name, sdk, backend) => {
     expect(Object.values(sdk).sort()).toEqual([...backend].sort());
   });
@@ -191,9 +191,10 @@ describe("disputes", () => {
     expect(result.data[0]!.id).toBe("dp_1");
   });
 
-  test("list rejects an unknown status", () => {
-    const { client } = setup(page([]));
-    invalid(() => client.disputes.list({ status: "open" as never }), "disputes.list params");
+  test("list sends several statuses as repeated query values", async () => {
+    const { client, calls } = setup(page([]));
+    await client.disputes.list({ status: ["needs_response", "under_review"] });
+    expect(new URL(calls[0]!.url).searchParams.getAll("status")).toEqual(["needs_response", "under_review"]);
   });
 
   test("retrieve uses the id path and no body", async () => {
@@ -254,7 +255,6 @@ describe("disputes", () => {
     invalid(() => client.disputes.update("dp_1", { evidence: { product_description: "x".repeat(5001) } }), "disputes.update params");
     invalid(() => client.disputes.update("dp_1", { evidence: { customer_name: "x".repeat(501) } }), "disputes.update params");
     invalid(() => client.disputes.update("dp_1", { evidence: { nope: "x" } as never }), "disputes.update params");
-    invalid(() => client.disputes.update("dp_1", { metadata: { a: 1 } as never }), "disputes.update params");
     invalid(() => client.disputes.update("dp_1", { submit: "yes" as never }), "disputes.update params");
   });
 
@@ -378,10 +378,9 @@ describe("subscriptions", () => {
     invalid(() => client.subscriptions.create({ ...base, trial_period_days: 731 }), "subscriptions.create params");
     invalid(() => client.subscriptions.create({ ...base, days_until_due: -1 }), "subscriptions.create params");
     invalid(() => client.subscriptions.create({ ...base, days_until_due: 366 }), "subscriptions.create params");
-    invalid(() => client.subscriptions.create({ ...base, currency: "JPY" as never }), "subscriptions.create params");
-    invalid(() => client.subscriptions.create({ ...base, customer_id: "" }), "subscriptions.create params");
+    invalid(() => client.subscriptions.create({ ...base, currency: "XYZ" as never }), "subscriptions.create params");
+    invalid(() => client.subscriptions.create({ ...base, customer_id: undefined } as never), "subscriptions.create params");
     invalid(() => client.subscriptions.create({ ...base, collection_behavior: "sms" as never }), "subscriptions.create params");
-    invalid(() => client.subscriptions.create({ ...base, billing_cycle_anchor: "2026-02-01" } as never), "subscriptions.create params");
   });
 
   test("create accepts the limits and nulls", async () => {
@@ -407,7 +406,7 @@ describe("subscriptions", () => {
 
   test("list rejects an unknown status and bad paging", () => {
     const { client } = setup(page([]));
-    invalid(() => client.subscriptions.list({ status: "gone" as never }), "subscriptions.list params");
+    invalid(() => client.subscriptions.list({ status: 3 as never }), "subscriptions.list params");
     invalid(() => client.subscriptions.list({ page: 0 }), "subscriptions.list params");
     invalid(() => client.subscriptions.list({ limit: -1 }), "subscriptions.list params");
   });
@@ -422,7 +421,9 @@ describe("subscriptions", () => {
 
   test("update wraps the fields in a subscription object", async () => {
     const { client, calls } = setup(ok(subscription({ payment_method_id: "pm_2" })));
-    await client.subscriptions.update("sub_1", { payment_method_id: "pm_2", metadata: { a: 1 }, collection_behavior: "manual", days_until_due: 10 });
+    await client.subscriptions.update("sub_1", {
+      subscription: { payment_method_id: "pm_2", metadata: { a: 1 }, collection_behavior: "manual", days_until_due: 10 },
+    });
     expect(calls[0]!.method).toBe("PATCH");
     expect(new URL(calls[0]!.url).pathname).toBe("/v1/subscriptions/sub_1");
     expect(calls[0]!.body).toEqual({
@@ -433,21 +434,23 @@ describe("subscriptions", () => {
 
   test("update validates its fields", () => {
     const { client } = setup(ok(subscription()));
-    invalid(() => client.subscriptions.update("sub_1", { days_until_due: 400 }), "subscriptions.update params");
-    invalid(() => client.subscriptions.update("sub_1", { items: [] } as never), "subscriptions.update params");
-    invalid(() => client.subscriptions.update("sub_1", { payment_method_id: "" }), "subscriptions.update params");
+    invalid(() => client.subscriptions.update("sub_1", { subscription: { days_until_due: 400 } }), "subscription.days_until_due");
+    invalid(() => client.subscriptions.update("sub_1", { subscription: { days_until_due: -1 } }), "subscription.days_until_due");
+    invalid(() => client.subscriptions.update("sub_1", { subscription: { items: [] } } as never), "subscriptions.update params");
+    invalid(() => client.subscriptions.update("sub_1", { payment_method_id: "pm_2" } as never), "subscription");
+    invalid(() => client.subscriptions.update("sub_1", { subscription: { collection_behavior: "invoice" as never } }), "collection_behavior");
   });
 
   test("an empty update still sends the wrapper the API requires", async () => {
     const { client, calls } = setup(ok(subscription()));
-    await client.subscriptions.update("sub_1", {});
+    await client.subscriptions.update("sub_1", { subscription: {} });
     expect(calls[0]!.body).toEqual({ subscription: {} });
     expect(SubscriptionUpdateBodySchema.safeParse(calls[0]!.body).success).toBe(true);
   });
 
-  test("cancel defaults to an empty cancel object", async () => {
+  test("cancel sends the cancel wrapper, empty for an immediate cancel", async () => {
     const { client, calls } = setup(ok(subscription({ status: "canceled" })));
-    await client.subscriptions.cancel("sub_1");
+    await client.subscriptions.cancel("sub_1", { cancel: {} });
     expect(calls[0]!.method).toBe("POST");
     expect(new URL(calls[0]!.url).pathname).toBe("/v1/subscriptions/sub_1/cancel");
     expect(calls[0]!.body).toEqual({ cancel: {} });
@@ -456,22 +459,33 @@ describe("subscriptions", () => {
 
   test("cancel at period end and immediate prorated cancel", async () => {
     const { client, calls } = setup(ok(subscription()));
-    await client.subscriptions.cancel("sub_1", { cancel_at_period_end: true, canceled_reason: "too pricey" });
-    await client.subscriptions.cancel("sub_1", { prorate: true });
+    await client.subscriptions.cancel("sub_1", { cancel: { cancel_at_period_end: true, canceled_reason: "too pricey" } });
+    await client.subscriptions.cancel("sub_1", { cancel: { prorate: true } });
     expect(calls[0]!.body).toEqual({ cancel: { cancel_at_period_end: true, canceled_reason: "too pricey" } });
     expect(calls[1]!.body).toEqual({ cancel: { prorate: true } });
     for (const call of calls) expect(SubscriptionCancelBodySchema.safeParse(call.body).success).toBe(true);
   });
 
-  test("cancel rejects prorate together with cancel_at_period_end, like the API", () => {
+  test("cancel validates the wrapper and the reason length", () => {
     const { client } = setup(ok(subscription()));
-    invalid(() => client.subscriptions.cancel("sub_1", { cancel_at_period_end: true, prorate: true }), "prorate");
-    invalid(() => client.subscriptions.cancel("sub_1", { canceled_reason: "x".repeat(501) }), "subscriptions.cancel params");
+    invalid(() => client.subscriptions.cancel("sub_1", { cancel: { canceled_reason: "x".repeat(501) } }), "cancel.canceled_reason");
+    invalid(() => client.subscriptions.cancel("sub_1", { cancel_at_period_end: true } as never), "cancel");
+    invalid(() => client.subscriptions.cancel("sub_1", {} as never), "cancel");
+  });
+
+  test("prorate together with cancel_at_period_end is left to the API, which refuses it", async () => {
+    const { client, calls } = setup(
+      bare(400, { success: false, message: "prorate needs an immediate cancel", error: { type: "invalid_request", code: "validation_failed", message: "prorate needs an immediate cancel", param: "cancel.prorate", request_id: null } }),
+    );
+    const error = (await client.subscriptions.cancel("sub_1", { cancel: { cancel_at_period_end: true, prorate: true } }).catch((e) => e)) as HsrcpayApiError;
+    expect(error.status).toBe(400);
+    expect(error.param).toBe("cancel.prorate");
+    expect(calls[0]!.body).toEqual({ cancel: { cancel_at_period_end: true, prorate: true } });
   });
 
   test("cancel accepts prorate with cancel_at_period_end false", async () => {
     const { client, calls } = setup(ok(subscription()));
-    await client.subscriptions.cancel("sub_1", { cancel_at_period_end: false, prorate: true });
+    await client.subscriptions.cancel("sub_1", { cancel: { cancel_at_period_end: false, prorate: true } });
     expect(calls).toHaveLength(1);
   });
 
@@ -484,7 +498,7 @@ describe("subscriptions", () => {
 
   test("a 409 from cancel is a conflict ApiError", async () => {
     const { client } = setup(bare(409, { message: "x", success: false, error: { code: 409, message: "x", details: null } }));
-    const error = await client.subscriptions.cancel("sub_1").catch((e) => e);
+    const error = await client.subscriptions.cancel("sub_1", { cancel: {} }).catch((e) => e);
     expect(error).toBeInstanceOf(HsrcpayApiError);
     expect((error as HsrcpayApiError).status).toBe(409);
   });
@@ -611,10 +625,9 @@ describe("invoices", () => {
     const { client } = setup(ok(invoice()));
     const base = { customer_id: "cus_1", currency: "TRY" as const };
     invalid(() => client.invoices.create({} as never), "invoices.create params");
-    invalid(() => client.invoices.create({ ...base, currency: "JPY" as never }), "invoices.create params");
+    invalid(() => client.invoices.create({ ...base, currency: "XYZ" as never }), "invoices.create params");
     invalid(() => client.invoices.create({ ...base, reason: "gift" as never }), "invoices.create params");
-    invalid(() => client.invoices.create({ ...base, due_at: "2026-02-01" } as never), "invoices.create params");
-    invalid(() => client.invoices.create({ ...base, lines: [{ type: "custom", description: "x", amount: 1.5, currency: "TRY" }] }), "invoices.create params");
+    invalid(() => client.invoices.create({ ...base, due_at: 1 } as never), "invoices.create params");
     invalid(() => client.invoices.create({ ...base, lines: [{ type: "fee" as never, description: "x", amount: 1, currency: "TRY" }] }), "invoices.create params");
     invalid(() => client.invoices.create({ ...base, lines: [{ type: "custom", amount: 1, currency: "TRY" } as never] }), "invoices.create params");
   });
@@ -654,17 +667,25 @@ describe("invoices", () => {
 
   test("update wraps the fields in an invoice object", async () => {
     const { client, calls } = setup(ok(invoice({ description: "New" })));
-    await client.invoices.update("inv_1", { description: "New", collection_behavior: "email", metadata: { a: 1 } });
+    await client.invoices.update("inv_1", { invoice: { description: "New", collection_behavior: "email", metadata: { a: 1 } } });
     expect(calls[0]!.method).toBe("PATCH");
     expect(calls[0]!.body).toEqual({ invoice: { description: "New", collection_behavior: "email", metadata: { a: 1 } } });
     expect(InvoiceUpdateBodySchema.safeParse(calls[0]!.body).success).toBe(true);
   });
 
-  test("update rejects unknown fields and does not offer due_at", () => {
+  test("update rejects unknown fields and an unwrapped body", () => {
     const { client } = setup(ok(invoice()));
-    invalid(() => client.invoices.update("inv_1", { status: "paid" } as never), "invoices.update params");
-    invalid(() => client.invoices.update("inv_1", { due_at: "2026-02-01" } as never), "invoices.update params");
-    invalid(() => client.invoices.update("inv_1", { collection_behavior: "sms" as never }), "invoices.update params");
+    invalid(() => client.invoices.update("inv_1", { invoice: { status: "paid" } } as never), "invoices.update params");
+    invalid(() => client.invoices.update("inv_1", { invoice: { collection_behavior: "sms" as never } }), "invoices.update params");
+    invalid(() => client.invoices.update("inv_1", { description: "New" } as never), "invoice");
+  });
+
+  test("update can move or clear the due date", async () => {
+    const { client, calls } = setup(ok(invoice()));
+    await client.invoices.update("inv_1", { invoice: { due_at: "2026-02-01T00:00:00.000Z" } });
+    await client.invoices.update("inv_1", { invoice: { due_at: null } });
+    expect(calls.map((c) => c.body)).toEqual([{ invoice: { due_at: "2026-02-01T00:00:00.000Z" } }, { invoice: { due_at: null } }]);
+    for (const call of calls) expect(InvoiceUpdateBodySchema.safeParse(call.body).success).toBe(true);
   });
 
   test("delete answers 204", async () => {
@@ -706,13 +727,14 @@ describe("invoices", () => {
       const { client } = setup(ok(invoiceLine()));
       invalid(() => client.invoices.lines.add("inv_1", {} as never), "invoices.lines.add params");
       invalid(() => client.invoices.lines.add("inv_1", { type: "custom", description: "x", amount: 1, currency: "XXX" as never }), "invoices.lines.add params");
-      invalid(() => client.invoices.lines.add("inv_1", { type: "custom", description: "x", amount: 0.5, currency: "TRY" }), "invoices.lines.add params");
+      invalid(() => client.invoices.lines.add("inv_1", { type: "fee" as never, description: "x", amount: 1, currency: "TRY" }), "invoices.lines.add params");
+      invalid(() => client.invoices.lines.add("inv_1", { type: "custom", amount: 1, currency: "TRY" } as never), "description");
       invalid(() => client.invoices.lines.add("", { type: "custom", description: "x", amount: 1, currency: "TRY" }), "invoiceId");
     });
 
     test("update wraps the fields in a line object", async () => {
       const { client, calls } = setup(ok(invoiceLine({ description: "Renamed" })));
-      await client.invoices.lines.update("inv_1", "il_1", { description: "Renamed", amount: 900 });
+      await client.invoices.lines.update("inv_1", "il_1", { line: { description: "Renamed", amount: 900 } });
       expect(calls[0]!.method).toBe("PATCH");
       expect(new URL(calls[0]!.url).pathname).toBe("/v1/invoices/inv_1/lines/il_1");
       expect(calls[0]!.body).toEqual({ line: { description: "Renamed", amount: 900 } });
@@ -721,9 +743,10 @@ describe("invoices", () => {
 
     test("update validates ids and values", () => {
       const { client } = setup(ok(invoiceLine()));
-      invalid(() => client.invoices.lines.update("inv_1", "", { amount: 1 }), "lineId");
-      invalid(() => client.invoices.lines.update("inv_1", "il_1", { amount: 1.2 }), "invoices.lines.update params");
-      invalid(() => client.invoices.lines.update("inv_1", "il_1", { type: "fee" as never }), "invoices.lines.update params");
+      invalid(() => client.invoices.lines.update("inv_1", "", { line: { amount: 1 } }), "lineId");
+      invalid(() => client.invoices.lines.update("inv_1", "il_1", { amount: 1 } as never), "line");
+      invalid(() => client.invoices.lines.update("inv_1", "il_1", { line: { type: "fee" as never } }), "invoices.lines.update params");
+      invalid(() => client.invoices.lines.update("inv_1", "il_1", { line: { quantity: "2" as never } }), "line.quantity");
     });
 
     test("remove answers 204", async () => {

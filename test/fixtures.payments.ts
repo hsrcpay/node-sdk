@@ -185,7 +185,7 @@ export const transactionPaymentMethod = (overrides: Record<string, unknown> = {}
   status: "ACTIVE",
   is_guest: true,
   country: "TR",
-  details: { brand: "visa", acceptance_networks: ["visa"], funding: "credit", exp_month: 12, exp_year: 2030 },
+  details: { brand: "visa", acceptance_networks: ["visa"], funding: "credit", issuer: "Garanti BBVA", iin: 411111, exp_month: 12, exp_year: 2030, holder_name_masked: "A*** L***" },
   metadata: {},
   deleted: false,
   created_at: T,
@@ -213,25 +213,87 @@ export const transaction = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-export const routingPolicyRule = (overrides: Record<string, unknown> = {}) => ({
-  object: "routing_policy_rule",
-  id: "rpr_1",
-  priority: 1,
-  when: { methodKinds: ["card"], currencies: ["TRY"], amountMinor: { min: "1000", max: "500000" }, cardCountries: ["TR"] },
-  then: { configIds: ["ppc_1", "ppc_2"], strategy: "weighted", weights: { ppc_1: 70, ppc_2: 30 } },
-  ...overrides,
+/** A routing policy document: rules with `when` conditions and a `route`, plus the default route. */
+export const routingPolicyDocument = () => ({
+  rules: [
+    {
+      id: "rule_tr_cards",
+      name: "TR cards",
+      enabled: true,
+      when: [
+        { field: "method.kind", op: "eq", value: "card" },
+        { field: "amount", op: "gte", value: 1000, currency: "TRY" },
+      ],
+      route: {
+        kind: "steps",
+        steps: [
+          { id: "step_1", target: { config_id: "ppc_1" }, continue_on: ["soft_decline", "provider_error"] },
+          { id: "step_2", target: { config_id: "ppc_2" }, continue_on: [] },
+        ],
+      },
+    },
+    { id: "rule_block_crypto", name: "No crypto", enabled: false, when: [{ field: "method.kind", op: "eq", value: "crypto" }], route: { kind: "block", reason: "not offered" } },
+  ],
+  default_route: { kind: "autopilot", continue_on: ["soft_decline"] },
 });
 
+/** A stored policy document: the active version, an archived one or the draft (`version: null`). */
 export const routingPolicy = (overrides: Record<string, unknown> = {}) => ({
   object: "routing_policy",
   id: "rpol_1",
   account_id: "acc_1",
   version: 3,
   status: "active",
-  layout: null,
+  document: routingPolicyDocument(),
+  document_hash: "sha256:abc",
+  layout: { rule_tr_cards: { x: 120, y: 40 } },
   created_by: "usr_1",
+  published_by: "usr_1",
+  published_at: T,
   created_at: T,
-  rules: [routingPolicyRule(), routingPolicyRule({ id: "rpr_2", priority: 2, when: {}, then: { configIds: ["ppc_3"], strategy: "ordered" } })],
+  updated_at: T,
+  ...overrides,
+});
+
+export const routingPolicyDraftObject = (overrides: Record<string, unknown> = {}) =>
+  routingPolicy({ id: "rpol_draft", version: null, status: "draft", document_hash: "sha256:def", published_by: null, published_at: null, ...overrides });
+
+export const routingPolicyFinding = (overrides: Record<string, unknown> = {}) => ({
+  path: "rules[1].when",
+  code: "catch_all_not_last",
+  message: "A catch-all rule hides the rules after it",
+  ...overrides,
+});
+
+/** `GET /v1/routing-policy`: the active policy, the draft and the draft's findings. */
+export const routingPolicyState = (overrides: Record<string, unknown> = {}) => ({
+  active: routingPolicy(),
+  draft: routingPolicyDraftObject(),
+  draft_validation: { errors: [], warnings: [routingPolicyFinding()] },
+  ...overrides,
+});
+
+/** `PUT /v1/routing-policy/draft` and `POST .../versions/{id}/restore`. */
+export const routingPolicyDraft = (overrides: Record<string, unknown> = {}) => ({
+  draft: routingPolicyDraftObject(),
+  validation: { errors: [], warnings: [routingPolicyFinding()] },
+  ...overrides,
+});
+
+export const routingPolicyDiff = (overrides: Record<string, unknown> = {}) => ({
+  base_version: 3,
+  added: [{ id: "rule_new", name: "New rule" }],
+  removed: [],
+  changed: [{ id: "rule_tr_cards", name: "TR cards", fields: ["when", "route"] }],
+  default_route_changed: false,
+  unchanged: false,
+  ...overrides,
+});
+
+export const routingPolicyPublished = (overrides: Record<string, unknown> = {}) => ({
+  policy: routingPolicy({ version: 4 }),
+  diff: routingPolicyDiff(),
+  warnings: [],
   ...overrides,
 });
 
@@ -240,15 +302,10 @@ export const routingPolicyVersion = (overrides: Record<string, unknown> = {}) =>
   id: "rpol_1",
   version: 3,
   status: "active",
-  created_by: "usr_1",
-  created_at: T,
+  published_by: "usr_1",
+  published_at: T,
   rule_count: 2,
   ...overrides,
-});
-
-export const savedRoutingPolicy = () => ({
-  policy: routingPolicy(),
-  warnings: [{ path: "rules[1].when", code: "catch_all_not_last", message: "A catch-all rule hides the rules after it" }],
 });
 
 export const disabledRoutingPolicy = (overrides: Record<string, unknown> = {}) => ({
@@ -258,11 +315,64 @@ export const disabledRoutingPolicy = (overrides: Record<string, unknown> = {}) =
   ...overrides,
 });
 
+export const simulationStep = (overrides: Record<string, unknown> = {}) => ({
+  config_id: "ppc_1",
+  provider_identifier: "iyzico",
+  method_key: "card:visa",
+  policy_step_id: "step_1",
+  continue_on: ["soft_decline", "provider_error"],
+  estimated_cost_minor: "75",
+  customer_action: "three_ds",
+  card_flow: "three_ds",
+  preconditions: [],
+  ...overrides,
+});
+
 export const routingSimulation = (overrides: Record<string, unknown> = {}) => ({
-  policy_source: "candidate",
+  policy_source: "draft",
   routing_origin: "policy",
-  steps: [executionStep(), executionStep({ configId: "ppc_2", estimatedCostMinor: null })],
-  rejected: [{ configId: "ppc_3", reason: "currency_unsupported" }],
+  matched_rule_id: "rule_tr_cards",
+  route_kind: "steps",
+  blocked: null,
+  steps: [simulationStep(), simulationStep({ config_id: "ppc_2", policy_step_id: "step_2", continue_on: [], estimated_cost_minor: null })],
+  rejected: [{ config_id: "ppc_3", reason: "currency_unsupported" }],
+  cascade: [
+    { step_index: 0, config_id: "ppc_1", outcome: "soft_decline", decision: "next", reason: "continue_on matched" },
+    { step_index: 1, config_id: "ppc_2", outcome: "success", decision: "stop", reason: "succeeded" },
+  ],
   warnings: [],
+  ...overrides,
+});
+
+export const routingReplay = (overrides: Record<string, unknown> = {}) => ({
+  days: 7,
+  payments_considered: 120,
+  changed: 4,
+  active_rule_hits: { rule_tr_cards: 100, default: 20 },
+  draft_rule_hits: { rule_tr_cards: 96, rule_new: 4, default: 20 },
+  ...overrides,
+});
+
+export const routingSample = () => ({ amount_minor: 15900, currency: "TRY", method: { kind: "card", brand: "troy", bin: "979200" }, customer_country: "TR" });
+
+export const routingTestCase = (overrides: Record<string, unknown> = {}) => ({
+  object: "routing_policy_test_case",
+  id: "rtc_1",
+  name: "TR card goes to iyzico",
+  sample: routingSample(),
+  expect: { matched_rule_id: "rule_tr_cards", first_config_id: "ppc_1" },
+  created_at: T,
+  updated_at: T,
+  ...overrides,
+});
+
+export const routingTestRun = (overrides: Record<string, unknown> = {}) => ({
+  source: "draft",
+  passed: 1,
+  failed: 1,
+  results: [
+    { test_case_id: "rtc_1", name: "TR card goes to iyzico", passed: true, actual: { matched_rule_id: "rule_tr_cards", first_config_id: "ppc_1", blocked: false }, mismatches: [] },
+    { test_case_id: "rtc_2", name: "Crypto is blocked", passed: false, actual: { matched_rule_id: "default", first_config_id: "ppc_9", blocked: false }, mismatches: ["matched_rule_id", "blocked"] },
+  ],
   ...overrides,
 });

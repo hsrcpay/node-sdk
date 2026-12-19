@@ -39,7 +39,7 @@ export const BILLING_ENUMS = {
     "proration",
     "subscription_cancellation",
   ],
-  lineType: ["subscription", "proration_credit", "proration_debit", "custom", "discount", "tax", "credit", "usage", "overage"],
+  lineType: ["subscription", "proration_credit", "proration_debit", "custom", "discount", "tax", "credit", "usage", "overage", "pending_invoice_items"],
 } as const;
 
 const currency = z.enum(BACKEND_ENUMS.currency);
@@ -257,6 +257,7 @@ export const SubscriptionChangePreviewDtoSchema = z.object({
 export const InvoiceListQuerySchema = z.object({
   account_id: z.string().optional(),
   customer_id: z.string().optional(),
+  subscription_id: z.string().optional(),
   status: z.enum(BILLING_ENUMS.invoiceStatus).optional(),
   page: z.coerce.number().positive().optional(),
   limit: z.coerce.number().positive().optional(),
@@ -294,7 +295,7 @@ export const InvoiceCreateBodySchema = z.object({
 });
 export const InvoiceUpdateBodySchema = z.object({
   invoice: z.object({
-    due_at: z.date().nullable().optional(),
+    due_at: z.string().nullable().optional(),
     description: z.string().nullable().optional(),
     collection_behavior: collectionBehavior.nullable().optional(),
     metadata: z.record(z.string(), z.unknown()).optional(),

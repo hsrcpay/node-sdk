@@ -110,7 +110,8 @@ export const configRouting = (overrides: Record<string, unknown> = {}) => ({
   policy: { id: "rpol_1", version: 3 },
   referenced: true,
   references: [
-    { policy_id: "rpol_1", policy_version: 3, rule_id: "rprl_1", priority: 10, position: 1, strategy: "ordered" },
+    { rule_id: "rule_tr_cards", rule_name: "TR cards", step_id: "step_1", step_position: 1, target_kind: "config" },
+    { rule_id: null, rule_name: null, step_id: "default_1", step_position: 1, target_kind: "cheapest" },
   ],
   ...overrides,
 });

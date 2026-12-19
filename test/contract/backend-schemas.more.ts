@@ -139,24 +139,14 @@ export const CustomerDtoSchema = z.object({
 
 export const CatalogMetadataBodySchema = z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()]));
 
-export const PriceDraftBodySchema = z.object({
-  lookup_key: z.string().optional(),
-  name: z.string().optional(),
-  description: z.string().nullable().optional(),
-  status: z.enum(["active", "inactive"]).optional(),
-  type: z.enum(MORE_ENUMS.priceType),
-  interval: z.enum(MORE_ENUMS.priceInterval).nullable().optional(),
-  interval_count: z.number().int().optional(),
-  amount: z.number().int().optional(),
+/** One currency of a price (multi-currency prices, API 2026-12-19). */
+export const PriceCurrencyInputSchema = z.strictObject({
   currency,
+  amount: z.number().int().optional(),
   tax_behavior: z.enum(MORE_ENUMS.taxBehavior).optional(),
-  billing_scheme: z.enum(MORE_ENUMS.billingScheme).optional(),
-  usage_type: z.enum(MORE_ENUMS.usageType).optional(),
-  meter_id: z.string().min(1).nullable().optional(),
-  tiers_mode: z.enum(MORE_ENUMS.tiersMode).nullable().optional(),
   tiers: z
     .array(
-      z.object({
+      z.strictObject({
         up_to: z.number().int().nullable(),
         unit_amount: z.number().int().nullable().optional(),
         flat_amount: z.number().int().nullable().optional(),
@@ -165,13 +155,29 @@ export const PriceDraftBodySchema = z.object({
     .nullable()
     .optional(),
   custom_unit_amount: z
-    .object({
+    .strictObject({
       minimum: z.number().int().nullable().optional(),
       maximum: z.number().int().nullable().optional(),
       preset: z.number().int().nullable().optional(),
     })
     .nullable()
     .optional(),
+});
+
+export const PriceDraftBodySchema = z.object({
+  lookup_key: z.string().optional(),
+  name: z.string().optional(),
+  description: z.string().nullable().optional(),
+  status: z.enum(["active", "inactive"]).optional(),
+  type: z.enum(MORE_ENUMS.priceType),
+  interval: z.enum(MORE_ENUMS.priceInterval).nullable().optional(),
+  interval_count: z.number().int().optional(),
+  default_currency: currency.optional(),
+  currencies: z.array(PriceCurrencyInputSchema).min(1),
+  billing_scheme: z.enum(MORE_ENUMS.billingScheme).optional(),
+  usage_type: z.enum(MORE_ENUMS.usageType).optional(),
+  meter_id: z.string().min(1).nullable().optional(),
+  tiers_mode: z.enum(MORE_ENUMS.tiersMode).nullable().optional(),
   transform_quantity: z.object({ divide_by: z.number().int(), round: z.enum(MORE_ENUMS.transformRound) }).nullable().optional(),
   trial_period_days: z.number().int().nullable().optional(),
   metadata: CatalogMetadataBodySchema.optional(),
@@ -179,11 +185,12 @@ export const PriceDraftBodySchema = z.object({
 
 export const PriceCreateBodySchema = z.object({ ...PriceDraftBodySchema.shape, set_as_default: z.boolean().optional() });
 
-export const PriceUpdateBodySchema = z.object({
+export const PriceUpdateBodySchema = z.strictObject({
   lookup_key: z.string().optional(),
   name: z.string().optional(),
   description: z.string().nullable().optional(),
-  tax_behavior: z.enum(MORE_ENUMS.taxBehavior).optional(),
+  default_currency: currency.optional(),
+  currencies: z.array(PriceCurrencyInputSchema).optional(),
   meter_id: z.string().min(1).nullable().optional(),
   metadata: CatalogMetadataBodySchema.optional(),
 });
@@ -274,15 +281,20 @@ export const PriceDtoSchema = z.looseObject({
       trial_period_days: z.number().nullable(),
     })
     .nullable(),
-  amount: z.number(),
-  currency,
-  tax_behavior: z.enum(MORE_ENUMS.taxBehavior),
+  default_currency: currency,
+  currencies: z.array(
+    z.object({
+      currency,
+      amount: z.number(),
+      tax_behavior: z.enum(MORE_ENUMS.taxBehavior),
+      tiers: z.array(z.object({ up_to: z.number().nullable(), unit_amount: z.number().nullable(), flat_amount: z.number().nullable() })).nullable(),
+      custom_unit_amount: z.object({ minimum: z.number().nullable(), maximum: z.number().nullable(), preset: z.number().nullable() }).nullable(),
+    }),
+  ),
   billing_scheme: z.enum(MORE_ENUMS.billingScheme),
   usage_type: z.enum(MORE_ENUMS.usageType),
   meter_id: z.string().nullable(),
   tiers_mode: z.enum(MORE_ENUMS.tiersMode).nullable(),
-  tiers: z.array(z.object({ up_to: z.number().nullable(), unit_amount: z.number().nullable(), flat_amount: z.number().nullable() })).nullable(),
-  custom_unit_amount: z.object({ minimum: z.number().nullable(), maximum: z.number().nullable(), preset: z.number().nullable() }).nullable(),
   transform_quantity: z.object({ divide_by: z.number(), round: z.enum(MORE_ENUMS.transformRound) }).nullable(),
   trial_period_days: z.number().nullable(),
   metadata: z.record(z.string(), z.unknown()),

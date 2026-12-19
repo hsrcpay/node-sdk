@@ -9,18 +9,22 @@ const subscription = await hsrcpay.subscriptions.create({
   trial_period_days: 14,
 });
 
-await hsrcpay.subscriptions.cancel(subscription.id, { cancel_at_period_end: true });
+await hsrcpay.subscriptions.cancel(subscription.id, { cancel: { cancel_at_period_end: true } });
 await hsrcpay.subscriptions.resume(subscription.id);
 ```
 
 | Method | Does |
 |---|---|
 | `create({ customer_id, currency, items, ... })` | 1 to 20 recurring items sharing one cadence; `trial_period_days` 1 to 730 |
-| `list({ customer_id?, status?, page?, limit? })` | Paginated |
+| `list({ customer_id?, status?, page?, limit? })` | Paginated; `status` takes one status, several comma separated, or an array |
 | `retrieve(id)` | Includes `items` and `dunning_state` |
-| `update(id, { payment_method_id?, metadata?, collection_behavior?, days_until_due? })` | A new payment method on a subscription in dunning schedules an immediate retry |
-| `cancel(id, { cancel_at_period_end?, canceled_reason?, prorate? })` | Immediate by default, see below. `prorate` with `cancel_at_period_end` is rejected |
+| `update(id, { subscription: { payment_method_id?, metadata?, collection_behavior?, days_until_due? } })` | A new payment method on a subscription in dunning schedules an immediate retry |
+| `cancel(id, { cancel: { cancel_at_period_end?, canceled_reason?, prorate? } })` | Immediate by default, see below. `prorate` with `cancel_at_period_end` is rejected |
 | `resume(id)` | Clears `cancel_at_period_end` |
+| `extendTrial(id, { trial_end_at })` | Moves the trial end of a `trialing` subscription later; nothing is charged |
+| `retryPayment(id, params?)` | Charges the oldest open invoice now with the saved payment method; a decline returns `charged: false` |
+| `sendReminder(id, params?)` | Emails the customer the pay link of the oldest open invoice |
+| `stats(params?)` | Counts per status and how many renew in the next 7 days |
 
 Statuses: `active`, `trialing`, `pending`, `past_due`, `unpaid`, `canceled`, `incomplete`, `expired`.
 
@@ -29,9 +33,9 @@ Canceling stops automatic collection. Open invoices stay open and payable: colle
 credits the unused part of the paid period when no invoice was open. `cancel_at_period_end: true` only flags the
 subscription; it ends at the end of the period.
 
-Metadata has no key limit here.
+The API sets no metadata key limit here; the SDK checks at most 100 keys, as for all metadata.
 
-`billing_cycle_anchor` is not offered: the API types it as a date object, which a JSON body cannot carry.
+`billing_cycle_anchor` is sent as an ISO 8601 string; the contract leaves it untyped, so the SDK passes it through.
 
 ## Changes
 

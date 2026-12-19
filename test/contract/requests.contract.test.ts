@@ -1,6 +1,9 @@
 /** Every request the SDK emits must be accepted by the backend schemas (copied in backend-schemas.ts). */
 import { describe, expect, test } from "bun:test";
-import { HsrcpayClient, type CreatePaymentParams } from "../../src";
+import {
+  type CreatePaymentParams,
+  HsrcpayClient,
+} from "../../src";
 import { card, confirmData, payment, refund } from "../fixtures";
 import { mockFetch, ok, page, queryOf } from "../helpers";
 import {

@@ -6,8 +6,7 @@
     "hsrcpay",
     "payments",
     "payment-orchestration",
-    "sdk",
-    "typescript"
+    "sdk"
   ],
   "license": "SEE LICENSE IN LICENSE",
   "author": {

@@ -11,6 +11,10 @@
 | `customers.addresses.update(customerId, addressId, params)` | `PATCH /v1/customers/:id/addresses/:address_id` |
 | `customers.addresses.markPrimary(customerId, addressId)` | `POST /v1/customers/:id/addresses/:address_id/mark-primary` |
 | `customers.addresses.delete(customerId, addressId)` | `DELETE /v1/customers/:id/addresses/:address_id` |
+| `customers.pendingInvoiceItems.list(customerId, params?)` | `GET /v1/customers/:id/pending-invoice-items` |
+| `customers.pendingInvoiceItems.add(customerId, params)` | `POST /v1/customers/:id/pending-invoice-items` |
+| `customers.pendingInvoiceItems.invoice(customerId, params)` | `POST /v1/customers/:id/pending-invoice-items/invoice` |
+| `customers.pendingInvoiceItems.void(customerId, itemId)` | `POST /v1/customers/:id/pending-invoice-items/:item_id/void` |
 
 All of these need a **secret key**. See [where `account_id` is needed](account-id.md).
 
@@ -27,8 +31,13 @@ const [match] = (await hsrcpay.customers.list({ external_reference: "crm-1042" }
 
 ## Notes
 
-- `name` is required on create. `email` must be a valid address or `null`. `data` is reserved and only accepts `{}`.
-- `update` takes `name`, `email`, `phone`, `country` and `metadata`. Manage addresses through `customers.addresses`.
+- `name` is required on create. `email` must be a valid address or `null`. `data` is reserved; the API only accepts `{}`.
+- `update` takes `name`, `email`, `phone`, `address`, `city`, `state`, `zip`, `country` and `metadata`. Manage the
+  address list through `customers.addresses`.
 - Address `type` is `BILLING`, `SHIPPING` or `BOTH`. `is_default` is required when creating an address on its own.
 - Deleting a customer that still has a subscription answers **409** with `errorCode: "customer_has_active_subscriptions"`.
   See [errors](errors.md).
+- Pending invoice items are charges (positive `amount`) or credits (negative) waiting for the customer's next invoice.
+  Items with the same `group_key` become one line. `invoice` bills the pending items of one currency that no renewal
+  invoice will take (null when there is nothing to charge). `void` cancels an item no invoice has taken yet (409
+  otherwise).

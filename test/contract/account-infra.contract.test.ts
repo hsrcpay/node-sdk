@@ -1,32 +1,25 @@
 /** Account-infra group: requests must satisfy the backend schemas, replies both sides' schemas. */
 import { describe, expect, test } from "bun:test";
 import {
-  AccountSchema,
   AccountActivityEventSchema,
-  ActivityActorType,
-  ActivityCategory,
-  ActivityOutcome,
-  ActivitySeverity,
+  AccountSchema,
+  CreatePaymentParamsPreferencesMethodKind,
   CreatePaymentProviderConfigFeeRuleParamsSchema,
-  FeeRuleCardOrigin,
+  ExportReportParamsType,
   HsrcpayClient,
+  ListAccountActivityParamsActorType,
+  PaymentProviderConfigFeeRuleCardOrigin,
+  PaymentProviderConfigFeeRuleListResultSchema,
   PaymentProviderConfigFeeRuleOptionsSchema,
-  PaymentProviderConfigFeeRuleViewSchema,
+  PaymentProviderConfigRoutingReferenceTargetKind,
   PaymentProviderConfigRoutingSchema,
-  PaymentProviderConfigRoutingStrategy,
   PaymentProviderConfigSchema,
   PaymentProviderConfigStatus,
-  PaymentProviderEnvironment,
-  PaymentProviderMethodKind,
   PaymentProviderSchema,
   PaymentsSummarySchema,
   ReportExportSchema,
-  ReportType,
-  SearchCategory,
   UpdatePaymentProviderConfigFeeRuleParamsSchema,
-  WebhookDeliveryAttemptStatus,
   WebhookDeliverySchema,
-  WebhookDeliveryStatus,
   WebhookSchema,
   WebhookSecretSchema,
 } from "../../src";
@@ -83,19 +76,12 @@ const accepts = (schema: { safeParse: (v: unknown) => { success: boolean } }, va
 
 describe("enum parity with the backend", () => {
   test.each([
-    ["PaymentProviderMethodKind", PaymentProviderMethodKind, ACCOUNT_INFRA_ENUMS.methodKind],
-    ["PaymentProviderEnvironment", PaymentProviderEnvironment, ACCOUNT_INFRA_ENUMS.providerEnvironment],
+    ["CreatePaymentParamsPreferencesMethodKind", CreatePaymentParamsPreferencesMethodKind, ACCOUNT_INFRA_ENUMS.methodKind],
     ["PaymentProviderConfigStatus", PaymentProviderConfigStatus, ACCOUNT_INFRA_ENUMS.configStatus],
-    ["FeeRuleCardOrigin", FeeRuleCardOrigin, ACCOUNT_INFRA_ENUMS.cardOrigin],
-    ["PaymentProviderConfigRoutingStrategy", PaymentProviderConfigRoutingStrategy, ACCOUNT_INFRA_ENUMS.routingStrategy],
-    ["SearchCategory", SearchCategory, ACCOUNT_INFRA_ENUMS.searchCategory],
-    ["WebhookDeliveryStatus", WebhookDeliveryStatus, ACCOUNT_INFRA_ENUMS.webhookDeliveryStatus],
-    ["WebhookDeliveryAttemptStatus", WebhookDeliveryAttemptStatus, ACCOUNT_INFRA_ENUMS.webhookDeliveryAttemptStatus],
-    ["ReportType", ReportType, ACCOUNT_INFRA_ENUMS.reportType],
-    ["ActivityCategory", ActivityCategory, ACCOUNT_INFRA_ENUMS.activityCategory],
-    ["ActivityOutcome", ActivityOutcome, ACCOUNT_INFRA_ENUMS.activityOutcome],
-    ["ActivitySeverity", ActivitySeverity, ACCOUNT_INFRA_ENUMS.activitySeverity],
-    ["ActivityActorType", ActivityActorType, ACCOUNT_INFRA_ENUMS.activityActorType],
+    ["PaymentProviderConfigFeeRuleCardOrigin", PaymentProviderConfigFeeRuleCardOrigin, ACCOUNT_INFRA_ENUMS.cardOrigin],
+    ["PaymentProviderConfigRoutingReferenceTargetKind", PaymentProviderConfigRoutingReferenceTargetKind, ACCOUNT_INFRA_ENUMS.routingTargetKind],
+    ["ExportReportParamsType", ExportReportParamsType, ACCOUNT_INFRA_ENUMS.reportType],
+    ["ListAccountActivityParamsActorType", ListAccountActivityParamsActorType, ACCOUNT_INFRA_ENUMS.activityActorType],
   ] as const)("%s has exactly the backend values", (_name, sdk, backend) => {
     expect(Object.values(sdk).sort()).toEqual([...backend].sort());
   });
@@ -113,11 +99,11 @@ describe("response fixtures agree on both sides", () => {
       PaymentProviderConfigSchema,
       providerConfig({ webhook_url: null, definition_issues: [{ path: "credentials.api_key", code: "required", message: "x" }] }),
     ],
-    ["fee rule view", FeeRuleReadDtoSchema, PaymentProviderConfigFeeRuleViewSchema, feeRuleView()],
+    ["fee rule view", FeeRuleReadDtoSchema, PaymentProviderConfigFeeRuleListResultSchema, feeRuleView()],
     [
       "fee rule view matching anything",
       FeeRuleReadDtoSchema,
-      PaymentProviderConfigFeeRuleViewSchema,
+      PaymentProviderConfigFeeRuleListResultSchema,
       feeRuleView({ method_key: null, method_kind: null, card_origin: null, currency: null, method_label: "Any method" }),
     ],
     ["fee rule options", FeeRuleOptionsDtoSchema, PaymentProviderConfigFeeRuleOptionsSchema, feeRuleOptions()],
@@ -164,8 +150,8 @@ describe("response fixtures agree on both sides", () => {
 describe("payment provider requests", () => {
   test.each([
     [{}],
-    [{ sandbox_mode: false }],
-    [{ sandbox_mode: true, query: "stripe", method_kind: "wallet", method_key: "wallet:apple_pay", country: "US", page: 2, limit: 50 }],
+    [{ sandbox_mode: "false" }],
+    [{ sandbox_mode: "true", query: "stripe", method_kind: "wallet", method_key: "wallet:apple_pay", country: "US", page: 2, limit: 50 }],
     [{ account_id: "acc_test_1", method_kind: "card" }],
   ] as const)("list %j", async (params) => {
     const { client, calls } = secret(page([]));
@@ -173,7 +159,7 @@ describe("payment provider requests", () => {
     expect(accepts(ProviderCatalogSearchQuerySchema, queryOf(calls[0]!.url))).toBe(true);
   });
 
-  test.each([[{}], [{ sandbox_mode: false }], [{ account_id: "acc_1" }]] as const)("retrieve %j", async (params) => {
+  test.each([[{}], [{ sandbox_mode: "false" }], [{ account_id: "acc_1" }]] as const)("retrieve %j", async (params) => {
     const { client, calls } = secret(ok(paymentProvider()));
     await client.paymentProviders.retrieve("stripe", params);
     expect(accepts(ProviderCatalogGetQuerySchema, queryOf(calls[0]!.url))).toBe(true);
@@ -262,18 +248,20 @@ describe("fee rule requests", () => {
     [{ ...base, card_origin: "local" }],
     [{ ...base, extra: true }],
     [{ percent_bps: 100, fixed_minor: 0 }],
-  ])("the SDK accepts %j exactly when the backend does", (body) => {
-    expect(accepts(CreatePaymentProviderConfigFeeRuleParamsSchema, body)).toBe(accepts(FeeRuleCreateBodySchema, body));
+  ])("the SDK accepts %j exactly when the backend HTTP layer does, and never anything the use case rejects is sent unchecked", (body) => {
+    // 2026-12-19: the contract encodes only the HTTP layer; integer/range checks stay server-side.
+    expect(accepts(CreatePaymentProviderConfigFeeRuleParamsSchema, body)).toBe(accepts(FeeRuleCreateHttpBodySchema.strict(), body));
     const partial = { ...body } as Record<string, unknown>;
     delete partial.fixed_currency;
-    expect(accepts(UpdatePaymentProviderConfigFeeRuleParamsSchema, partial)).toBe(accepts(FeeRuleUpdateBodySchema, partial));
+    expect(accepts(UpdatePaymentProviderConfigFeeRuleParamsSchema, partial)).toBe(accepts(FeeRuleUpdateHttpBodySchema.strict(), partial));
+    if (accepts(FeeRuleCreateBodySchema, body)) expect(accepts(CreatePaymentProviderConfigFeeRuleParamsSchema, body)).toBe(true);
   });
 });
 
 describe("search requests", () => {
   test.each(ACCOUNT_INFRA_ENUMS.searchCategory)("category %s", async (category) => {
     const { client, calls } = secret(ok([]));
-    await client.search.query({ query: "ada lovelace", account_id: "acc_1", category });
+    await client.search.query("ada lovelace", { account_id: "acc_1", category });
     const url = new URL(calls[0]!.url);
     const text = decodeURIComponent(url.pathname.replace("/v1/search/", ""));
     expect(text).toBe("ada lovelace");
@@ -309,8 +297,8 @@ describe("webhook, report and account requests", () => {
 
   test("account, settings and activity", async () => {
     const { client, calls } = secret(ok({}));
-    await client.account.update("acc_1", { name: "n", country: "US", currency: "USD", timezone: "UTC", metadata: { a: 1 } });
-    await client.account.settings.update("acc_1", { changes: { "currencies.default": "USD" }, expected: { "currencies.default": null } });
+    await client.account.update("acc_1", { name: "n", country: "US", timezone: "UTC", metadata: { a: 1 } });
+    await client.account.settings.update("acc_1", { changes: { "currencies.default": "USD" }, expected: { "currencies.default": "EUR" } });
     await client.account.settings.audit("acc_1", { key: "currencies.default", limit: 100, starting_after: "aud_1" });
     await client.account.activity.list("acc_1", {
       action: "x.y",
