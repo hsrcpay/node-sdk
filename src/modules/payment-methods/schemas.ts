@@ -13,17 +13,8 @@ import {
   TransactionPaymentMethodDetails4Schema,
   TransactionPaymentMethodDetails5Schema,
   TransactionPaymentMethodStatusSchema,
+  TransactionPaymentMethodUsageSchema,
 } from "../transactions/schemas";
-
-/** JSON from `payment_methods.save_preference` (e.g. requested, affected, planned, failed). */
-export const PaymentMethodSavePreferenceSchema = z.looseObject({
-  requested: z.boolean().optional(),
-  affected: z.boolean().optional(),
-  planned: z.boolean().optional(),
-  failed: z.boolean().optional(),
-  error: z.string().optional(),
-});
-export type PaymentMethodSavePreference = z.infer<typeof PaymentMethodSavePreferenceSchema>;
 
 export const PaymentMethodSchema = z.looseObject({
   object: z.literal("payment_method"),
@@ -36,14 +27,17 @@ export const PaymentMethodSchema = z.looseObject({
   display_brand: z.string().nullable(),
   display_suffix: z.string().nullable(),
   status: TransactionPaymentMethodStatusSchema,
-  is_guest: z.boolean(),
+  /** `single_use`: one card entry, never pays again. `saved`: the customer's method, pays again. */
+  usage: TransactionPaymentMethodUsageSchema,
+  /** Saved method: the single use method it was saved from. */
+  saved_from_id: z.string().nullable(),
+  /** ISO-8601 encoded timestamp string. */
+  consumed_at: InstantSchema.nullable(),
   country: z.string().nullable(),
   /** Kind specific fields, never secrets. */
   details: z.union([TransactionPaymentMethodDetails1Schema, TransactionPaymentMethodDetails2Schema, TransactionPaymentMethodDetails3Schema, TransactionPaymentMethodDetails4Schema, TransactionPaymentMethodDetails5Schema]),
-  /** JSON from `payment_methods.save_preference` (e.g. requested, affected, planned, failed). */
-  save_preference: PaymentMethodSavePreferenceSchema.optional(),
+  /** Same instrument in this account, same value. Another account sees another value. */
   fingerprint: z.string().nullable(),
-  second_fingerprint: z.string().nullable(),
   metadata: MetadataSchema,
   deleted: z.boolean(),
   /** ISO-8601 encoded timestamp string. */

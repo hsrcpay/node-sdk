@@ -179,6 +179,19 @@ export class PublicPaymentsResource extends Resource {
   }
 
   /**
+   * Caches the card in the vault for this payment and answers its card facts, risk facts, installment counts and a dry run of the route. The payment does not change. Confirm with `preparation_id`; the preparation lives as long as the card cache (`expires_at`). Errors: `403 server_card_data_not_enabled`, `403 card_entry_origin_refused`.
+   */
+  prepare(
+    paymentId: string,
+    params: PreparePaymentParams,
+    options: MutationOptions = {},
+  ): APIPromise<PaymentPreparation> {
+    const path = `/v1/payments/${this.id(paymentId, "paymentId")}/prepare`;
+    const body = this.input(PreparePaymentParamsSchema, params, "payments.prepare params");
+    return this.http.data({ method: "POST", path, body, idempotent: true, ...options }, PaymentPreparationSchema);
+  }
+
+  /**
    * Confirms the payment with the given method or preparation and optional routing hints. Returns `data.payment` (updated DTO) and `data.confirmResult` (orchestrator summary). A `client_confirm` next action is run in the browser, then `POST /v1/payments/:id/continue`. Errors: `403 server_card_data_not_enabled` (raw card from a server credential without the capability), `403 card_entry_origin_refused` (raw card from a browser credential outside our card entry origins), `404 payment_preparation_not_found`, `409 payment_preparation_expired` (used or past `expires_at`), `409 payment_preparation_payment_mismatch`.
    */
   confirm(

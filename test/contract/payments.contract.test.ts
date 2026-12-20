@@ -86,7 +86,7 @@ describe("response fixtures satisfy the backend DTOs and the SDK schemas", () =>
       fx.paymentPreparation({
         source: "fields",
         card: { brand: null, network: null, funding: null, origin: null, issuer: null, issuer_country: null, bin: null, last4: null, exp_month: null, exp_year: null },
-        risk: { card_country: null, ip_country: "TR", country_match: null },
+        risk: { card_country: null, ip_country: "TR", country_match: null, entry: "server", entry_origin: null },
         route_preview: { drivers: [], popup: true },
       }),
     );

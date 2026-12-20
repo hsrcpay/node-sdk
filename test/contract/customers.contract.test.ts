@@ -100,8 +100,8 @@ describe("replies parse on both sides", () => {
     expect(PaymentMethodSchema.safeParse(method).success).toBe(true);
   });
 
-  test("payment method without save_preference, with an unknown field", () => {
-    const sample = { ...cardPaymentMethod({ extra: 1 }), save_preference: undefined };
+  test("a consumed single use payment method, with an unknown field", () => {
+    const sample = cardPaymentMethod({ extra: 1, status: "CONSUMED", usage: "single_use", saved_from_id: null, consumed_at: "2026-01-02T00:00:00.000Z" });
     expect(PaymentMethodPublicDtoSchema.safeParse(sample).success).toBe(true);
     expect(PaymentMethodSchema.safeParse(sample).success).toBe(true);
   });

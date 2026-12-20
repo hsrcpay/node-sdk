@@ -8,9 +8,13 @@ import {
   PaymentStatusSchema,
 } from "../payments/schemas";
 
-export const TransactionPaymentMethodStatus = { ACTIVE: "ACTIVE", INACTIVE: "INACTIVE" } as const;
+export const TransactionPaymentMethodStatus = { ACTIVE: "ACTIVE", INACTIVE: "INACTIVE", CONSUMED: "CONSUMED" } as const;
 export const TransactionPaymentMethodStatusSchema = z.enum(TransactionPaymentMethodStatus);
 export type TransactionPaymentMethodStatus = z.infer<typeof TransactionPaymentMethodStatusSchema>;
+
+export const TransactionPaymentMethodUsage = { SINGLE_USE: "single_use", SAVED: "saved" } as const;
+export const TransactionPaymentMethodUsageSchema = z.enum(TransactionPaymentMethodUsage);
+export type TransactionPaymentMethodUsage = z.infer<typeof TransactionPaymentMethodUsageSchema>;
 
 export const TransactionPaymentMethodDetails1Brand = {
   VISA: "visa",
@@ -111,12 +115,9 @@ export const TransactionPaymentMethodSchema = z.looseObject({
   display_brand: z.string().nullable(),
   display_suffix: z.string().nullable(),
   status: TransactionPaymentMethodStatusSchema,
-  is_guest: z.boolean(),
+  usage: TransactionPaymentMethodUsageSchema,
   country: z.string().nullable(),
   details: z.union([TransactionPaymentMethodDetails1Schema, TransactionPaymentMethodDetails2Schema, TransactionPaymentMethodDetails3Schema, TransactionPaymentMethodDetails4Schema, TransactionPaymentMethodDetails5Schema]),
-  save_preference: z.record(z.string(), z.unknown()).optional(),
-  fingerprint: z.string().nullable().optional(),
-  second_fingerprint: z.string().nullable().optional(),
   metadata: MetadataSchema,
   deleted: z.boolean(),
   created_at: InstantSchema,

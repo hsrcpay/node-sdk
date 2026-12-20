@@ -3,7 +3,7 @@
  * `backend-schemas.billing.ts` (disputes) do not hold yet: payment methods, customer credits and entitlements.
  * Sources (all under `packages/core/`):
  * - payment methods: `payments/src/payment-methods/infrastructure/in/http/{schemas,dtos}`, `.../domain/details.ts`,
- *   `.../domain/entity.ts` (`PaymentMethodSavePreferenceSchema`), enums from `packages/provider-specs/src/model/method.ts`;
+ *   `.../domain/entity.ts` (status and usage), enums from `packages/provider-specs/src/model/method.ts`;
  * - customer credits: `billing/src/customer-credits/infrastructure/in/http/{schemas,dtos}`, `.../domain/entity.ts`;
  * - entitlements: `billing/src/entitlements/infrastructure/in/http/{schemas,dtos}`, the use case base schemas they
  *   reuse, `billing/src/features/domain/entitlement-value.schema.ts`.
@@ -19,7 +19,8 @@ export const CUSTOMERS_ENUMS = {
   walletBrand: ["cash_app_pay", "papara", "paypal"],
   bankDebitScheme: ["sepa", "ach"],
   bankTransferRail: ["eft", "fast", "swift"],
-  paymentMethodStatus: ["ACTIVE", "INACTIVE"],
+  paymentMethodStatus: ["ACTIVE", "INACTIVE", "CONSUMED"],
+  paymentMethodUsage: ["single_use", "saved"],
   creditTransactionType: ["ISSUE", "APPLY", "ADJUST"],
   creditReason: ["PRORATION_DOWNGRADE", "PRORATION_CANCELLATION", "MANUAL", "INVOICE_APPLY", "PENDING_INVOICE_ITEMS"],
   grantMode: ["add", "replace"],
@@ -78,16 +79,6 @@ const PaymentMethodPublicDetailsSchema = z.union([
   CryptoDetailsSchema,
 ]);
 
-const PaymentMethodSavePreferenceSchema = z
-  .object({
-    requested: z.boolean().optional(),
-    affected: z.boolean().optional(),
-    planned: z.boolean().optional(),
-    failed: z.boolean().optional(),
-    error: z.string().optional(),
-  })
-  .passthrough();
-
 export const PaymentMethodPublicDtoSchema = z.looseObject({
   object: z.literal("payment_method"),
   id: z.string(),
@@ -98,12 +89,12 @@ export const PaymentMethodPublicDtoSchema = z.looseObject({
   display_brand: z.string().nullable(),
   display_suffix: z.string().nullable(),
   status: z.enum(CUSTOMERS_ENUMS.paymentMethodStatus),
-  is_guest: z.boolean(),
+  usage: z.enum(CUSTOMERS_ENUMS.paymentMethodUsage),
+  saved_from_id: z.string().nullable(),
+  consumed_at: instant.nullable(),
   country: z.string().nullable(),
   details: PaymentMethodPublicDetailsSchema,
-  save_preference: PaymentMethodSavePreferenceSchema.optional(),
   fingerprint: z.string().nullable(),
-  second_fingerprint: z.string().nullable(),
   metadata: z.record(z.string(), z.unknown()),
   deleted: z.boolean(),
   created_at: instant,

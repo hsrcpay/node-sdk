@@ -158,6 +158,20 @@ export const PaymentProviderConfigFeeRuleCardOrigin = { DOMESTIC: "domestic", IN
 export const PaymentProviderConfigFeeRuleCardOriginSchema = z.enum(PaymentProviderConfigFeeRuleCardOrigin);
 export type PaymentProviderConfigFeeRuleCardOrigin = z.infer<typeof PaymentProviderConfigFeeRuleCardOriginSchema>;
 
+/**
+ * How the card entered: `elements` (hsrcpay Elements iframe), `checkout` (hsrcpay checkout), `dashboard` (virtual terminal), `merchant_form` (the merchant's own form on a registered card entry origin), `mobile_app` (hsrcpay mobile app), `server` (a server credential).
+ */
+export const PaymentPreparationRiskEntry = {
+  ELEMENTS: "elements",
+  CHECKOUT: "checkout",
+  DASHBOARD: "dashboard",
+  MERCHANT_FORM: "merchant_form",
+  MOBILE_APP: "mobile_app",
+  SERVER: "server",
+} as const;
+export const PaymentPreparationRiskEntrySchema = z.enum(PaymentPreparationRiskEntry);
+export type PaymentPreparationRiskEntry = z.infer<typeof PaymentPreparationRiskEntrySchema>;
+
 export const RefundPaymentParamsReason = {
   DEFAULT: "DEFAULT",
   CUSTOMER_REQUEST: "CUSTOMER_REQUEST",
@@ -723,11 +737,17 @@ export const PaymentPreparationCardSchema = z.looseObject({
 });
 export type PaymentPreparationCard = z.infer<typeof PaymentPreparationCardSchema>;
 
-/** Card country against the request IP country; null when one is unknown. */
+/** Card country against the request IP country (null when one is unknown), and how the card entered. */
 export const PaymentPreparationRiskSchema = z.looseObject({
   card_country: z.string().nullable(),
   ip_country: z.string().nullable(),
   country_match: z.boolean().nullable(),
+  /**
+   * How the card entered: `elements` (hsrcpay Elements iframe), `checkout` (hsrcpay checkout), `dashboard` (virtual terminal), `merchant_form` (the merchant's own form on a registered card entry origin), `mobile_app` (hsrcpay mobile app), `server` (a server credential).
+   */
+  entry: PaymentPreparationRiskEntrySchema,
+  /** The request origin the card came from (`https://host[:port]`); null for `server` and `mobile_app`. */
+  entry_origin: z.string().nullable(),
 });
 export type PaymentPreparationRisk = z.infer<typeof PaymentPreparationRiskSchema>;
 
@@ -759,7 +779,7 @@ export const PaymentPreparationSchema = z.looseObject({
   source: PaymentPreparationSourceSchema,
   /** What is known about the card from its BIN and entry. */
   card: PaymentPreparationCardSchema,
-  /** Card country against the request IP country; null when one is unknown. */
+  /** Card country against the request IP country (null when one is unknown), and how the card entered. */
   risk: PaymentPreparationRiskSchema,
   options: PaymentPreparationOptionsSchema,
   /** Dry run of the route; nothing is charged. */

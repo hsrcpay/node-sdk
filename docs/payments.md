@@ -83,7 +83,9 @@ repeat of the same confirm safe, see [retries](retries-and-idempotency.md).
 ### Prepare, then confirm
 
 `payments.prepare` takes the card once, before confirm, and answers a `PaymentPreparation`: card facts (`brand`,
-`funding`, `origin`, `issuer_country`, `bin`, `last4`), risk facts (`card_country`, `ip_country`, `country_match`),
+`funding`, `origin`, `issuer_country`, `bin`, `last4`), risk facts (`card_country`, `ip_country`, `country_match`,
+`entry` (how the card entered: `elements`, `checkout`, `dashboard`, `merchant_form`, `mobile_app`, `server`) and
+`entry_origin`),
 `options.installments` (the counts the route can pay) and `route_preview` (`drivers` the route may need, `popup`).
 Confirm with its id before `expires_at`; a preparation is used once.
 

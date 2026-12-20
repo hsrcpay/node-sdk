@@ -19,20 +19,23 @@ const payment = prepared.payment as { id: string }; // the contract leaves `paym
 const { confirmResult } = await hsrcpay.payments.confirm(payment.id, { payment_method: { type: "card", hosted: true } });
 ```
 
-Raw card data (`{ type: "card", data }`) from a publishable key is accepted only on HSRCPay's own card entry pages;
-anywhere else the API answers `403 card_entry_origin_refused`. A page confirms with a hosted card, a saved method or a
-`preparation_id` that HSRCPay's card fields created.
+Raw card data (`{ type: "card", data }`) from a publishable key is accepted only on HSRCPay's own card entry pages
+and on the account's registered card entry origins; anywhere else the API answers `403 card_entry_origin_refused`.
+Other pages confirm with a hosted card, a saved method or a `preparation_id` that HSRCPay's card fields created.
 
 ## What a publishable key can do
 
 The API caps a publishable key to two things, whatever permissions its row holds:
 
-- **Payments:** read, confirm and continue.
+- **Payments:** read, prepare, confirm and continue.
 - **Checkout sessions:** read and update (by token).
 
 That is exactly what `HsrcpayPublicClient` exposes: `checkoutSessions.retrieveByToken`, `updateAmount`, `prepare` and
-`payments.retrieve`, `confirm`, `continue`, `timeline`, `methods`. `payments.prepare` and `payments.preparations` are
-not on it: preparing takes raw card data (see above). Reading products, prices or customers, creating payments, capturing,
+`payments.retrieve`, `prepare`, `confirm`, `continue`, `timeline`, `methods`. A publishable key may send card data
+(`payments.prepare`, or `confirm` with a card) only from hsrcpay's card pages or an origin the account registered as
+a card entry origin (dashboard setting `card_entry.allowed_origins`, merchant form mode); any other origin gets 403
+`card_entry_origin_refused`, and the browser can not read the answer. `payments.preparations` is not on it.
+Reading products, prices or customers, creating payments, capturing,
 cancelling and refunding all need a secret key on your server (the API answers 403 to a publishable key). The
 merchant can also switch the payment timeline off for API keys.
 

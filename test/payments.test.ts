@@ -370,7 +370,16 @@ describe("public payments", () => {
   test("the public client does not expose the secret-key operations", () => {
     const { client } = publicSetup(ok(payment()));
     const surface = client.payments as unknown as Record<string, unknown>;
-    for (const name of ["create", "list", "capture", "cancel", "refund", "accept", "prepare", "preparations"]) expect(surface[name]).toBeUndefined();
+    for (const name of ["create", "list", "capture", "cancel", "refund", "accept", "preparations"]) expect(surface[name]).toBeUndefined();
+  });
+
+  test("prepare is open to a publishable key (merchant form mode)", async () => {
+    const { client, calls } = publicSetup(ok(fx.paymentPreparation()));
+    const preparation = await client.payments.prepare("pay_1", { payment_method: { type: "card", data: { pan: "4111111111111111", month: "12", year: "2030", cvv: "123", name: "Ada" } }, drivers: ["felix"] }, { idempotencyKey: "k1" });
+    expect(preparation.risk.entry).toBe("checkout");
+    expect(calls[0]?.url).toBe("http://api.test/v1/payments/pay_1/prepare");
+    expect(calls[0]?.headers.Authorization).toBe("Bearer pk_test_k");
+    expect(calls[0]?.headers["Idempotency-Key"]).toBe("k1");
   });
 
   test("continue is open to a publishable key", async () => {

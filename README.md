@@ -74,7 +74,7 @@ Incoming webhooks: `verifyWebhookSignature` and `constructWebhookEvent` check th
 `X-Hsrcpay-Signature`) header, see [Webhooks](docs/webhooks.md).
 
 `HsrcpayPublicClient` (publishable key, browsers): `checkoutSessions.retrieveByToken`, `updateAmount`, `prepare` and
-`payments.retrieve`, `confirm`, `methods`, `timeline`, see
+`payments.retrieve`, `prepare` (registered card entry origins only), `confirm`, `continue`, `methods`, `timeline`, see
 [Publishable keys and browsers](docs/public-client.md).
 
 ## Documentation
