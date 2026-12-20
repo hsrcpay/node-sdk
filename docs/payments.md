@@ -10,7 +10,10 @@ All amounts are integers in minor units. Currencies: `USD`, `TRY`, `EUR`, `GBP`,
 | `payments.create(params?, options?)` | `POST /v1/payments` | Creates a payment in `CREATED` state. |
 | `payments.retrieve(id, params?, options?)` | `GET /v1/payments/:id` | `include_charges`, `include_routing_plans`, `include_events`, `include_customer` expand relations. |
 | `payments.list(params?, options?)` | `GET /v1/payments` | Paginated. Filters: `customer_id`, `product_id`. |
-| `payments.confirm(id, params, options?)` | `POST /v1/payments/:id/confirm` | Attaches a method and runs the confirmation. |
+| `payments.confirm(id, params, options?)` | `POST /v1/payments/:id/confirm` | Attaches a method or a preparation and runs the confirmation. |
+| `payments.prepare(id, params, options?)` | `POST /v1/payments/:id/prepare` | Takes the card once: card and risk facts, installment counts, a dry run of the route. The payment does not change. |
+| `payments.preparations.retrieve(id, preparationId, options?)` | `GET /v1/payments/:id/preparations/:preparation_id` | Reads a preparation. |
+| `payments.continue(id, params, options?)` | `POST /v1/payments/:id/continue` | After the browser ran a `client_confirm` next action. |
 | `payments.capture(id, options?)` | `POST /v1/payments/:id/capture` | Captures an authorized payment in full. |
 | `payments.cancel(id, options?)` | `POST /v1/payments/:id/cancel` | Voids an authorized payment before capture. |
 | `payments.refund(id, params?, options?)` | `POST /v1/payments/:id/refund` | Refunds a succeeded payment in full, or returns the funds of a payment in `REQUIRES_REVIEW`. |
@@ -54,6 +57,10 @@ with `capture` and `card.authentication` always filled in.
 - crypto: `{ type: "crypto", data: { asset: "usdc", network: "solana", payer_address?, refund_address? } }`;
 - a saved method: `{ id: "pm_..." }`.
 
+Raw card data needs the account capability `payments.server_card_data` (otherwise `403
+server_card_data_not_enabled`). Send exactly one of `payment_method` and `preparation_id` (the API answers 400
+otherwise).
+
 `preferences` overrides the payment's preferences for this confirm (same keys as on create; left-out fields keep their
 value). `configIds` pins provider configs; without a pin, the [routing policy](routing-policy.md) or autopilot decides.
 `payer_identity` passes the payer's IP and user agent.
@@ -66,11 +73,38 @@ const next = confirmResult.paymentNextAction;
 if (next?.type === "three_ds_form" || next?.type === "redirect") redirect(next.url);
 else if (next?.type === "qr") showQr(next.data);
 else if (next?.type === "push_transfer") showDeposit(next.address, next.asset, next.network, next.amount, next.expires_at);
+else if (next?.type === "client_confirm") runDriver(next.driver, next.public_key, next.params, next.charge_id);
 ```
 
 The same shape is on `payment.next_action` while the payment is `REQUIRES_ACTION` (null otherwise). Like every `POST`,
 `confirm` is sent with an `idempotencyKey` (generated when you give none) and retried with it; pass your own to make a
 repeat of the same confirm safe, see [retries](retries-and-idempotency.md).
+
+### Prepare, then confirm
+
+`payments.prepare` takes the card once, before confirm, and answers a `PaymentPreparation`: card facts (`brand`,
+`funding`, `origin`, `issuer_country`, `bin`, `last4`), risk facts (`card_country`, `ip_country`, `country_match`),
+`options.installments` (the counts the route can pay) and `route_preview` (`drivers` the route may need, `popup`).
+Confirm with its id before `expires_at`; a preparation is used once.
+
+```ts
+const preparation = await hsrcpay.payments.prepare(payment.id, { payment_method: { type: "card", data: card } });
+await hsrcpay.payments.confirm(payment.id, { preparation_id: preparation.id, installments: 3 });
+```
+
+`drivers` (`stripe`, `razorpay`, `felix`) lists the provider scripts the caller can run in a browser; a server sends
+none, so the route skips steps that need one.
+
+### Browser steps (`client_confirm`)
+
+Some providers confirm the card in the browser with their own script. Confirm then answers a `client_confirm` next
+action with `charge_id`, `driver`, `public_key` and `params`. Run the driver, then call
+`payments.continue(id, { charge_id })` (with `provider_return` when the provider hands the page a signed result). A
+success settles the payment; a decline moves on to the next route step. `drivers: []` skips the remaining browser
+steps. The publishable-key client has `continue` too.
+
+Server-sent event streams (`GET /v1/payments/:id/events`, `GET /v1/checkout-sessions/token/:token/events`) are not in
+the SDK; subscribe with `EventSource`.
 
 ### Refund
 

@@ -16,18 +16,23 @@ const hsrcpay = new HsrcpayPublicClient({ publishableKey: "pk_test_..." });
 const session = await hsrcpay.checkoutSessions.retrieveByToken(token);
 const prepared = await hsrcpay.checkoutSessions.prepare(token, { payer: { email } });
 const payment = prepared.payment as { id: string }; // the contract leaves `payment` untyped
-const { confirmResult } = await hsrcpay.payments.confirm(payment.id, { payment_method: { type: "card", data: card } });
+const { confirmResult } = await hsrcpay.payments.confirm(payment.id, { payment_method: { type: "card", hosted: true } });
 ```
+
+Raw card data (`{ type: "card", data }`) from a publishable key is accepted only on HSRCPay's own card entry pages;
+anywhere else the API answers `403 card_entry_origin_refused`. A page confirms with a hosted card, a saved method or a
+`preparation_id` that HSRCPay's card fields created.
 
 ## What a publishable key can do
 
 The API caps a publishable key to two things, whatever permissions its row holds:
 
-- **Payments:** read and confirm.
+- **Payments:** read, confirm and continue.
 - **Checkout sessions:** read and update (by token).
 
 That is exactly what `HsrcpayPublicClient` exposes: `checkoutSessions.retrieveByToken`, `updateAmount`, `prepare` and
-`payments.retrieve`, `confirm`, `timeline`, `methods`. Reading products, prices or customers, creating payments, capturing,
+`payments.retrieve`, `confirm`, `continue`, `timeline`, `methods`. `payments.prepare` and `payments.preparations` are
+not on it: preparing takes raw card data (see above). Reading products, prices or customers, creating payments, capturing,
 cancelling and refunding all need a secret key on your server (the API answers 403 to a publishable key). The
 merchant can also switch the payment timeline off for API keys.
 

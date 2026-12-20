@@ -8,6 +8,7 @@ import {
   AvailablePaymentMethodsSchema,
   HsrcpayClient,
   PaymentChargeSchema,
+  PaymentPreparationSchema,
   PaymentSchema,
   RefundSchema,
   RoutingPlanSchema,
@@ -27,7 +28,14 @@ import {
 import { charge, payment, refund } from "../fixtures";
 import * as fx from "../fixtures.payments";
 import { mockFetch, ok, page, queryOf } from "../helpers";
-import { ChargeDtoSchema, ChargeGetQuerySchema, ChargeListQuerySchema, PaymentDtoSchema, RefundDtoSchema } from "./backend-schemas";
+import {
+  ChargeDtoSchema,
+  ChargeGetQuerySchema,
+  ChargeListQuerySchema,
+  PaymentDtoSchema,
+  PaymentPreparationDtoSchema,
+  RefundDtoSchema,
+} from "./backend-schemas";
 import {
   AvailableMethodsDataSchema,
   RoutingPlanDtoSchema,
@@ -69,6 +77,21 @@ const both = (backend: { safeParse: (v: unknown) => { success: boolean } }, sdk:
 };
 
 describe("response fixtures satisfy the backend DTOs and the SDK schemas", () => {
+  test("payment preparations in every status and with unknown card facts", () => {
+    for (const status of ["open", "used", "expired"]) both(PaymentPreparationDtoSchema, PaymentPreparationSchema, fx.paymentPreparation({ status }));
+    both(PaymentPreparationDtoSchema, PaymentPreparationSchema, fx.paymentPreparation({ used_at: "2026-01-01T00:05:00.000Z", status: "used" }));
+    both(
+      PaymentPreparationDtoSchema,
+      PaymentPreparationSchema,
+      fx.paymentPreparation({
+        source: "fields",
+        card: { brand: null, network: null, funding: null, origin: null, issuer: null, issuer_country: null, bin: null, last4: null, exp_month: null, exp_year: null },
+        risk: { card_country: null, ip_country: "TR", country_match: null },
+        route_preview: { drivers: [], popup: true },
+      }),
+    );
+  });
+
   test("payments with preferences and every next action", () => {
     for (const next_action of [null, ...Object.values(fx.nextActions)]) both(PaymentDtoSchema, PaymentSchema, payment({ next_action }));
     both(PaymentDtoSchema, PaymentSchema, payment({ status: "REQUIRES_REVIEW", preferences: { capture: "manual", card: { authentication: "off" }, configIds: ["ppc_1"] } }));

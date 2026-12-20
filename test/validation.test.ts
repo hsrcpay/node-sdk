@@ -107,8 +107,12 @@ describe("payments.confirm params", () => {
     [{ ...valid, preferences: { configIds: [] } }, "configIds"],
     [{ ...valid, preferences: { capture: "never" } }, "capture"],
     [{ ...valid, payer_identity: { ip_address: 5 } }, "payer_identity"],
-    [{ payment_method: undefined }, "payment_method"],
-    [{}, "payment_method"],
+    [{ preparation_id: "" }, "preparation_id"],
+    [{ preparation_id: "pprep_1", installments: 0 }, "installments"],
+    [{ preparation_id: "pprep_1", installments: 65 }, "installments"],
+    [{ preparation_id: "pprep_1", installments: 2.5 }, "installments"],
+    [{ preparation_id: "pprep_1", drivers: ["paypal"] }, "drivers"],
+    [{ preparation_id: "pprep_1", drivers: Array(9).fill("stripe") }, "drivers"],
     [{ ...valid, unknown: 1 }, "unknown"],
   ])("rejects %j", (params, fragment) => {
     expectInvalid((c) => c.payments.confirm("pay_1", params as never), fragment);

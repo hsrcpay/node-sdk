@@ -218,6 +218,58 @@ describe("payments.confirm", () => {
     invalid(() => client.payments.confirm("pay_1", { payment_method: { type: "card", hosted: true, save: true } } as never), "payment_method");
     expect(calls).toHaveLength(0);
   });
+
+  test("confirms with a preparation, the picked installments and the drivers", async () => {
+    const { client, calls } = setup(ok(confirmData({ ok: false, paymentNextAction: fx.nextActions.clientConfirm })));
+    const result = await client.payments.confirm("pay_1", { preparation_id: "pprep_1", installments: 3, drivers: ["stripe"] });
+    expect(calls[0]?.body).toEqual({ preparation_id: "pprep_1", installments: 3, drivers: ["stripe"] });
+    const next = result.confirmResult.paymentNextAction as Payment["next_action"];
+    if (next?.type !== "client_confirm") throw new Error("expected a client_confirm next action");
+    expect(next).toMatchObject({ charge_id: "chg_1", driver: "stripe", public_key: "pk_test_stripe" });
+  });
+
+  // Exactly one of payment_method and preparation_id is the API's rule (400); the SDK sends what it is given.
+  test("confirm without a method or a preparation is left to the API", async () => {
+    const { client, calls } = setup(fail(400, "Send exactly one of payment_method and preparation_id"));
+    await expect(client.payments.confirm("pay_1")).rejects.toBeInstanceOf(HsrcpayBadRequestError);
+    expect(calls[0]?.body).toEqual({});
+  });
+});
+
+describe("payments.prepare, preparations and continue", () => {
+  test("prepare posts the card and the drivers with an idempotency key and parses the preparation", async () => {
+    const { client, calls } = setup(ok(fx.paymentPreparation()));
+    const preparation = await client.payments.prepare("pay_1", { payment_method: { type: "card", data: card }, drivers: ["stripe"] });
+    expect(calls[0]?.method).toBe("POST");
+    expect(calls[0]?.url).toBe("http://api.test/v1/payments/pay_1/prepare");
+    expect(calls[0]?.body).toEqual({ payment_method: { type: "card", data: card }, drivers: ["stripe"] });
+    expect(calls[0]?.headers["Idempotency-Key"]).toMatch(/^hsrc_/);
+    expect(preparation).toMatchObject({ id: "pprep_1", status: "open", options: { installments: [1, 3, 6] }, route_preview: { drivers: ["stripe"] } });
+  });
+
+  test("prepare takes a card only", () => {
+    const { client, calls } = setup(ok(fx.paymentPreparation()));
+    invalid(() => client.payments.prepare("pay_1", { payment_method: { id: "pm_1" } } as never), "payment_method");
+    invalid(() => client.payments.prepare("pay_1", { payment_method: { type: "card", data: card }, drivers: ["paypal"] } as never), "drivers");
+    expect(calls).toHaveLength(0);
+  });
+
+  test("preparations.retrieve reads one preparation", async () => {
+    const { client, calls } = setup(ok(fx.paymentPreparation({ status: "expired" })));
+    expect((await client.payments.preparations.retrieve("pay_1", "pprep_1")).status).toBe("expired");
+    expect(calls[0]?.method).toBe("GET");
+    expect(calls[0]?.url).toBe("http://api.test/v1/payments/pay_1/preparations/pprep_1");
+    expect(() => client.payments.preparations.retrieve("pay_1", "")).toThrow("preparationId");
+  });
+
+  test("continue posts the charge and the provider return", async () => {
+    const { client, calls } = setup(ok(confirmData()));
+    const provider_return = { razorpay_payment_id: "pay_x", razorpay_order_id: "order_x", razorpay_signature: "sig" };
+    await client.payments.continue("pay_1", { charge_id: "chg_1", provider_return });
+    expect(calls[0]?.url).toBe("http://api.test/v1/payments/pay_1/continue");
+    expect(calls[0]?.body).toEqual({ charge_id: "chg_1", provider_return });
+    invalid(() => client.payments.continue("pay_1", {} as never), "charge_id");
+  });
 });
 
 describe("payments capture, cancel, refund, accept, methods, timeline", () => {
@@ -318,7 +370,15 @@ describe("public payments", () => {
   test("the public client does not expose the secret-key operations", () => {
     const { client } = publicSetup(ok(payment()));
     const surface = client.payments as unknown as Record<string, unknown>;
-    for (const name of ["create", "list", "capture", "cancel", "refund", "accept"]) expect(surface[name]).toBeUndefined();
+    for (const name of ["create", "list", "capture", "cancel", "refund", "accept", "prepare", "preparations"]) expect(surface[name]).toBeUndefined();
+  });
+
+  test("continue is open to a publishable key", async () => {
+    const { client, calls } = publicSetup(ok(confirmData()));
+    await client.payments.continue("pay_1", { charge_id: "chg_1", drivers: [] });
+    expect(calls[0]?.url).toBe("http://api.test/v1/payments/pay_1/continue");
+    expect(calls[0]?.body).toEqual({ charge_id: "chg_1", drivers: [] });
+    expect(calls[0]?.headers.Authorization).toBe("Bearer pk_test_k");
   });
 
   test("retrieve and timeline", async () => {

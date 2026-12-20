@@ -76,6 +76,13 @@ export const ProviderCatalogItemPublicDtoSchema = z.looseObject({
   method_keys: z.array(z.string()),
   capabilities: z.array(z.unknown()),
   suggested_allowed_capabilities: z.array(z.unknown()),
+  browser: z
+    .object({
+      driver: z.string(),
+      public_key_field: z.string().nullable(),
+      window: z.enum(["inline", "popup"]),
+    })
+    .nullable(),
 });
 
 /* ---------- payment provider configs ---------- */

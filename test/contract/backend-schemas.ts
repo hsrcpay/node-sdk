@@ -147,8 +147,14 @@ export const PaymentCreateBodySchema = z
 
 export const PaymentCreateQuerySchema = z.object({ account_id: z.string().optional() });
 
+/** schemas/payment/schemas.ts browserDriversField; the drivers come from @hsrcpay/provider-specs BROWSER_DRIVERS. */
+const browserDriversField = z.array(z.enum(["stripe", "razorpay", "felix"])).max(8).optional();
+
 export const PaymentConfirmBodySchema = z.object({
-  payment_method: PaymentMethodSchema,
+  payment_method: PaymentMethodSchema.optional(),
+  preparation_id: z.string().min(1).optional(),
+  installments: z.number().int().min(1).max(64).optional(),
+  drivers: browserDriversField,
   preferences: PaymentPreferencesOverrideSchema.optional(),
   payer_identity: z
     .object({
@@ -160,6 +166,19 @@ export const PaymentConfirmBodySchema = z.object({
 });
 
 export const ConfirmHeadersSchema = z.looseObject({ "idempotency-key": z.string().min(1).max(255).optional() });
+
+/** PaymentPrepareSchema body: a card with its data only. */
+export const PaymentPrepareBodySchema = z.object({
+  payment_method: PaymentMethodSchema.and(z.object({ type: z.literal("card") })),
+  drivers: browserDriversField,
+});
+
+/** PaymentContinueSchema body. */
+export const PaymentContinueBodySchema = z.object({
+  charge_id: z.string().min(1),
+  provider_return: z.record(z.string().max(128), z.string().max(4096)).optional(),
+  drivers: browserDriversField,
+});
 
 export const PaymentRefundBodySchema = z
   .object({
@@ -318,7 +337,43 @@ export const PaymentNextActionDtoSchema = z.discriminatedUnion("type", [
     expires_at: z.string(),
     memo: z.string().optional(),
   }),
+  z.object({
+    type: z.literal("client_confirm"),
+    charge_id: z.string(),
+    driver: z.enum(["stripe", "razorpay", "felix"]),
+    public_key: z.string().nullable(),
+    params: z.record(z.string(), z.string()),
+  }),
 ]);
+
+/** dtos/payment-preparation.dto.ts */
+export const PaymentPreparationDtoSchema = z.object({
+  object: z.literal("payment_preparation"),
+  id: z.string(),
+  payment_id: z.string(),
+  status: z.enum(["open", "used", "expired"]),
+  source: z.enum(["fields", "server"]),
+  card: z.object({
+    brand: z.string().nullable(),
+    network: z.string().nullable(),
+    funding: z.string().nullable(),
+    origin: z.enum(["domestic", "international"]).nullable(),
+    issuer: z.string().nullable(),
+    issuer_country: z.string().nullable(),
+    bin: z.string().nullable(),
+    last4: z.string().nullable(),
+    exp_month: z.number().nullable(),
+    exp_year: z.number().nullable(),
+  }),
+  risk: z.object({ card_country: z.string().nullable(), ip_country: z.string().nullable(), country_match: z.boolean().nullable() }),
+  options: z.object({ installments: z.array(z.number().int()), three_ds_required: z.boolean() }),
+  route_preview: z.object({ drivers: z.array(z.enum(["stripe", "razorpay", "felix"])), popup: z.boolean() }),
+  amount: z.number(),
+  currency: z.string(),
+  expires_at: z.string(),
+  used_at: z.string().nullable(),
+  created_at: z.string(),
+});
 
 export const PaymentDtoSchema = z.looseObject({
   object: z.literal("payment"),

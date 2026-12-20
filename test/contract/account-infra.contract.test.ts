@@ -24,7 +24,15 @@ import {
   WebhookSecretSchema,
 } from "../../src";
 import { account, activityEvent, paymentsSummary, reportExport, webhook, webhookAttempt, webhookDelivery, webhookSecret } from "../fixtures.account";
-import { configRouting, feeRule, feeRuleOptions, feeRuleView, paymentProvider, providerConfig } from "../fixtures.account-infra";
+import {
+  browserPaymentProvider,
+  configRouting,
+  feeRule,
+  feeRuleOptions,
+  feeRuleView,
+  paymentProvider,
+  providerConfig,
+} from "../fixtures.account-infra";
 import { mockFetch, ok, page, queryOf } from "../helpers";
 import {
   ACCOUNT_INFRA_ENUMS,
@@ -91,6 +99,7 @@ describe("response fixtures agree on both sides", () => {
   test.each([
     ["payment provider", ProviderCatalogItemPublicDtoSchema, PaymentProviderSchema, paymentProvider()],
     ["global payment provider", ProviderCatalogItemPublicDtoSchema, PaymentProviderSchema, paymentProvider({ countries: "global" })],
+    ["browser payment provider", ProviderCatalogItemPublicDtoSchema, PaymentProviderSchema, browserPaymentProvider()],
     ["config", PaymentProviderConfigPublicDtoSchema, PaymentProviderConfigSchema, providerConfig()],
     ["config with fee rules", PaymentProviderConfigPublicDtoSchema, PaymentProviderConfigSchema, providerConfig({ fee_rules: [feeRule()] })],
     [

@@ -38,8 +38,13 @@ export const paymentProvider = (overrides: Record<string, unknown> = {}) => ({
   method_keys: ["card:visa"],
   capabilities: [cardCapability],
   suggested_allowed_capabilities: [cardCapability],
+  browser: null,
   ...overrides,
 });
+
+/** A provider whose card flow runs in the browser (`client_confirm`). */
+export const browserPaymentProvider = () =>
+  paymentProvider({ identifier: "stripe", browser: { driver: "stripe", public_key_field: "publishable_key", window: "inline" } });
 
 export const feeRule = (overrides: Record<string, unknown> = {}) => ({
   object: "payment_provider_config_fee_rule",

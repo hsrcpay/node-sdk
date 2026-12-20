@@ -16,7 +16,43 @@ export const nextActions = {
     expires_at: T,
     memo: "42",
   },
+  clientConfirm: {
+    type: "client_confirm",
+    charge_id: "chg_1",
+    driver: "stripe",
+    public_key: "pk_test_stripe",
+    params: { client_secret: "pi_1_secret_2" },
+  },
 } as const;
+
+export const paymentPreparation = (overrides: Record<string, unknown> = {}) => ({
+  object: "payment_preparation",
+  id: "pprep_1",
+  payment_id: "pay_1",
+  status: "open",
+  source: "server",
+  card: {
+    brand: "visa",
+    network: "visa",
+    funding: "credit",
+    origin: "domestic",
+    issuer: "Test Bank",
+    issuer_country: "TR",
+    bin: "411111",
+    last4: "1111",
+    exp_month: 12,
+    exp_year: 2030,
+  },
+  risk: { card_country: "TR", ip_country: null, country_match: null },
+  options: { installments: [1, 3, 6], three_ds_required: false },
+  route_preview: { drivers: ["stripe"], popup: false },
+  amount: 1000,
+  currency: "TRY",
+  expires_at: T,
+  used_at: null,
+  created_at: T,
+  ...overrides,
+});
 
 const threeDs = {
   provider_reference: "ref_1",

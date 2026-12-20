@@ -23,3 +23,6 @@ const stripe = await hsrcpay.paymentProviders.retrieve("stripe", { sandbox_mode:
   `capabilities` are decimal strings.
 - `credentials_fields` and `options_fields` describe what a config needs (`key`, `label`, `secret`, `required`).
   `suggested_allowed_capabilities` is a good start for a config's `allowed_capabilities`.
+- `browser` is set when the provider's card flow can run in the browser (a `client_confirm` next action): `driver`,
+  `window` (`inline` or `popup`) and `public_key_field`, the credentials field that holds the public key the browser
+  needs. `null` for providers without a browser flow.

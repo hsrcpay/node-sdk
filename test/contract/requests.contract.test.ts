@@ -1,14 +1,20 @@
 /** Every request the SDK emits must be accepted by the backend schemas (copied in backend-schemas.ts). */
 import { describe, expect, test } from "bun:test";
 import {
+  type ConfirmPaymentParams,
+  type ContinuePaymentParams,
   type CreatePaymentParams,
   HsrcpayClient,
+  type PreparePaymentParams,
 } from "../../src";
 import { card, confirmData, payment, refund } from "../fixtures";
+import { paymentPreparation } from "../fixtures.payments";
 import { mockFetch, ok, page, queryOf } from "../helpers";
 import {
   ConfirmHeadersSchema,
   PaymentConfirmBodySchema,
+  PaymentContinueBodySchema,
+  PaymentPrepareBodySchema,
   PaymentCreateBodySchema,
   PaymentCreateQuerySchema,
   PaymentGetQuerySchema,
@@ -108,6 +114,50 @@ describe("payments.confirm request contract", () => {
     await client.payments.confirm("pay_1", { payment_method: { id: "pm_1" } }, { idempotencyKey: "k".repeat(255) });
     expect(ConfirmHeadersSchema.safeParse({ "idempotency-key": calls[0]!.headers["Idempotency-Key"] }).success).toBe(true);
   });
+
+  const preparedCases: ConfirmPaymentParams[] = [
+    { preparation_id: "pprep_1" },
+    { preparation_id: "pprep_1", installments: 3 },
+    { preparation_id: "pprep_1", installments: 64, drivers: ["stripe", "razorpay"] },
+    { payment_method: { id: "pm_1" }, drivers: [] },
+  ];
+
+  test.each(preparedCases)("a preparation, installments and drivers are accepted by the backend: %j", async (params) => {
+    const { client, calls } = setup(ok(confirmData()));
+    await client.payments.confirm("pay_1", params);
+    expect(PaymentConfirmBodySchema.safeParse(calls[0]!.body).success).toBe(true);
+    expect(calls[0]!.body).toEqual(params);
+  });
+});
+
+describe("payments.prepare request contract", () => {
+  const cases: PreparePaymentParams[] = [
+    { payment_method: { type: "card", data: card } },
+    { payment_method: { type: "card", data: card, save: true }, drivers: ["stripe"] },
+    { payment_method: { type: "card", data: card }, drivers: [] },
+  ];
+
+  test.each(cases)("accepted by the backend: %j", async (params) => {
+    const { client, calls } = setup(ok(paymentPreparation()));
+    await client.payments.prepare("pay_1", params);
+    expect(PaymentPrepareBodySchema.safeParse(calls[0]!.body).success).toBe(true);
+    expect(calls[0]!.body).toEqual(params);
+  });
+});
+
+describe("payments.continue request contract", () => {
+  const cases: ContinuePaymentParams[] = [
+    { charge_id: "chg_1" },
+    { charge_id: "chg_1", provider_return: { razorpay_payment_id: "pay_x", razorpay_signature: "sig" } },
+    { charge_id: "chg_1", drivers: [] },
+  ];
+
+  test.each(cases)("accepted by the backend: %j", async (params) => {
+    const { client, calls } = setup(ok(confirmData()));
+    await client.payments.continue("pay_1", params);
+    expect(PaymentContinueBodySchema.safeParse(calls[0]!.body).success).toBe(true);
+    expect(calls[0]!.body).toEqual(params);
+  });
 });
 
 describe("payments.refund request contract", () => {
@@ -180,6 +230,9 @@ describe("routes and methods", () => {
     ["payments.timeline", (c) => c.payments.timeline("pay_1"), "GET", "/v1/payments/pay_1/timeline"],
     ["payments.accept", (c) => c.payments.accept("pay_1"), "POST", "/v1/payments/pay_1/accept"],
     ["payments.methods", (c) => c.payments.methods("pay_1"), "GET", "/v1/payments/pay_1/methods"],
+    ["payments.prepare", (c) => c.payments.prepare("pay_1", { payment_method: { type: "card", data: card } }), "POST", "/v1/payments/pay_1/prepare"],
+    ["payments.continue", (c) => c.payments.continue("pay_1", { charge_id: "chg_1" }), "POST", "/v1/payments/pay_1/continue"],
+    ["payments.preparations.retrieve", (c) => c.payments.preparations.retrieve("pay_1", "pprep_1"), "GET", "/v1/payments/pay_1/preparations/pprep_1"],
     ["charges.retrieve", (c) => c.charges.retrieve("ch_1"), "GET", "/v1/charges/ch_1"],
     ["charges.list", (c) => c.charges.list(), "GET", "/v1/charges"],
     ["refunds.retrieve", (c) => c.refunds.retrieve("ref_1"), "GET", "/v1/refunds/ref_1"],
