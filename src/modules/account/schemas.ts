@@ -2,6 +2,33 @@
 // sdkgen 0.1.1, HSRCPay API 2026-12-19.
 import { z } from "zod";
 import { InstantSchema, MetadataSchema } from "../../core/schemas";
+import {
+  CheckoutSessionCheckoutConfigurationBrandBackgroundTypeSchema,
+  CheckoutSessionCheckoutConfigurationBrandButtonShapeSchema,
+  CheckoutSessionCheckoutConfigurationBrandButtonStyleSchema,
+  CheckoutSessionCheckoutConfigurationBrandFontFamilySchema,
+  CheckoutSessionCheckoutConfigurationBrandLogoPlacementSchema,
+  CheckoutSessionCheckoutConfigurationBrandLogoSizeSchema,
+  CheckoutSessionCheckoutConfigurationBrandThemeSchema,
+  CheckoutSessionCheckoutConfigurationCompletionBehaviourSchema,
+  CheckoutSessionCheckoutConfigurationCompletionSchema,
+  CheckoutSessionCheckoutConfigurationCustomFieldSchema,
+  CheckoutSessionCheckoutConfigurationCustomFieldTypeSchema,
+  CheckoutSessionCheckoutConfigurationCustomerFieldsEmailSchema,
+  CheckoutSessionCheckoutConfigurationCustomerFieldsNameSchema,
+  CheckoutSessionCheckoutConfigurationCustomerFieldsSchema,
+  CheckoutSessionCheckoutConfigurationLayoutMobileSummarySchema,
+  CheckoutSessionCheckoutConfigurationLayoutSchema,
+  CheckoutSessionCheckoutConfigurationLayoutStyleSchema,
+  CheckoutSessionCheckoutConfigurationLayoutSummaryPositionSchema,
+  CheckoutSessionCheckoutConfigurationLocaleAllowedSchema,
+  CheckoutSessionCheckoutConfigurationLocaleDefaultSchema,
+  CheckoutSessionCheckoutConfigurationLocaleSchema,
+  CheckoutSessionCheckoutConfigurationSchema,
+  CheckoutSessionCheckoutConfigurationSummarySchema,
+  CheckoutSessionCheckoutConfigurationTextsSubmitLabelSchema,
+} from "../checkout-sessions/schemas";
+import { CreatePaymentParamsPreferencesMethodKindSchema } from "../payments/schemas";
 
 export const AccountCountry = { US: "US", TR: "TR" } as const;
 export const AccountCountrySchema = z.enum(AccountCountry);
@@ -186,3 +213,269 @@ export const AccountActivityPageSchema = z.looseObject({
   next_cursor: z.string().nullable(),
 });
 export type AccountActivityPage = z.infer<typeof AccountActivityPageSchema>;
+
+export const BrandingSchema = z.looseObject({
+  display_name: z.string(),
+  logo_url: z.string().nullable(),
+  icon_url: z.string().nullable(),
+  theme: CheckoutSessionCheckoutConfigurationBrandThemeSchema,
+  color_primary: z.string(),
+  color_background: z.string(),
+  color_text: z.string(),
+  border_radius: z.number().int(),
+  font_family: CheckoutSessionCheckoutConfigurationBrandFontFamilySchema,
+  support_email: z.string().nullable(),
+  support_url: z.string().nullable(),
+  privacy_url: z.string().nullable(),
+  terms_url: z.string().nullable(),
+  object: z.literal("branding"),
+});
+export type Branding = z.infer<typeof BrandingSchema>;
+
+export const RetrieveCheckoutConfigurationParamsSchema = z.strictObject({
+  /** Account whose checkout configuration is read. */
+  account_id: z.string().optional(),
+});
+export type RetrieveCheckoutConfigurationParams = z.input<typeof RetrieveCheckoutConfigurationParamsSchema>;
+
+export const CheckoutConfigurationOptionsBrandSchema = z.looseObject({
+  display_name: z.string().nullable(),
+  logo_url: z.string().nullable(),
+  icon_url: z.string().nullable(),
+  logo_placement: CheckoutSessionCheckoutConfigurationBrandLogoPlacementSchema,
+  logo_size: CheckoutSessionCheckoutConfigurationBrandLogoSizeSchema,
+  show_display_name: z.boolean(),
+  color_primary: z.string().nullable(),
+  color_accent: z.string().nullable(),
+  color_background: z.string().nullable(),
+  color_text: z.string().nullable(),
+  theme: CheckoutSessionCheckoutConfigurationBrandThemeSchema.nullable(),
+  border_radius: z.number().int().nullable(),
+  font_family: CheckoutSessionCheckoutConfigurationBrandFontFamilySchema.nullable(),
+  button_style: CheckoutSessionCheckoutConfigurationBrandButtonStyleSchema,
+  button_shape: CheckoutSessionCheckoutConfigurationBrandButtonShapeSchema,
+  background_type: CheckoutSessionCheckoutConfigurationBrandBackgroundTypeSchema,
+  background_image_url: z.string().nullable(),
+});
+export type CheckoutConfigurationOptionsBrand = z.infer<typeof CheckoutConfigurationOptionsBrandSchema>;
+
+export const CheckoutConfigurationOptionsTextsSchema = z.looseObject({
+  header_text: z.string().nullable(),
+  footer_text: z.string().nullable(),
+  submit_label: CheckoutSessionCheckoutConfigurationTextsSubmitLabelSchema,
+  cancel_link_text: z.string().nullable(),
+});
+export type CheckoutConfigurationOptionsTexts = z.infer<typeof CheckoutConfigurationOptionsTextsSchema>;
+
+export const CheckoutConfigurationOptionsConsentSchema = z.looseObject({
+  terms_enabled: z.boolean(),
+  terms_label: z.string().nullable(),
+  terms_url: z.string().nullable(),
+});
+export type CheckoutConfigurationOptionsConsent = z.infer<typeof CheckoutConfigurationOptionsConsentSchema>;
+
+export const CheckoutConfigurationOptionsPoliciesSchema = z.looseObject({
+  privacy_url: z.string().nullable(),
+  terms_url: z.string().nullable(),
+  refund_url: z.string().nullable(),
+  show_in_footer: z.boolean(),
+});
+export type CheckoutConfigurationOptionsPolicies = z.infer<typeof CheckoutConfigurationOptionsPoliciesSchema>;
+
+export const CheckoutConfigurationOptionsPaymentMethodsSchema = z.looseObject({
+  order: z.array(CreatePaymentParamsPreferencesMethodKindSchema),
+  hidden: z.array(CreatePaymentParamsPreferencesMethodKindSchema),
+});
+export type CheckoutConfigurationOptionsPaymentMethods = z.infer<typeof CheckoutConfigurationOptionsPaymentMethodsSchema>;
+
+export const CheckoutConfigurationOptionsSessionSchema = z.looseObject({
+  expiry_minutes: z.number().int(),
+});
+export type CheckoutConfigurationOptionsSession = z.infer<typeof CheckoutConfigurationOptionsSessionSchema>;
+
+export const CheckoutConfigurationOptionsSupportSchema = z.looseObject({
+  show: z.boolean(),
+  email: z.string().nullable(),
+  url: z.string().nullable(),
+  phone: z.string().nullable(),
+});
+export type CheckoutConfigurationOptionsSupport = z.infer<typeof CheckoutConfigurationOptionsSupportSchema>;
+
+/** What the merchant set. Null brand and text values inherit the account branding. */
+export const CheckoutConfigurationOptionsSchema = z.looseObject({
+  layout: CheckoutSessionCheckoutConfigurationLayoutSchema,
+  brand: CheckoutConfigurationOptionsBrandSchema,
+  texts: CheckoutConfigurationOptionsTextsSchema,
+  customer_fields: CheckoutSessionCheckoutConfigurationCustomerFieldsSchema,
+  custom_fields: z.array(CheckoutSessionCheckoutConfigurationCustomFieldSchema),
+  consent: CheckoutConfigurationOptionsConsentSchema,
+  policies: CheckoutConfigurationOptionsPoliciesSchema,
+  payment_methods: CheckoutConfigurationOptionsPaymentMethodsSchema,
+  locale: CheckoutSessionCheckoutConfigurationLocaleSchema,
+  summary: CheckoutSessionCheckoutConfigurationSummarySchema,
+  completion: CheckoutSessionCheckoutConfigurationCompletionSchema,
+  session: CheckoutConfigurationOptionsSessionSchema,
+  support: CheckoutConfigurationOptionsSupportSchema,
+});
+export type CheckoutConfigurationOptions = z.infer<typeof CheckoutConfigurationOptionsSchema>;
+
+export const CheckoutConfigurationSchema = z.looseObject({
+  object: z.literal("checkout_configuration"),
+  account_id: z.string(),
+  /** Bumped by every write; send it back as `expected_version` to refuse a stale update. 0 before the first write. */
+  version: z.number().int(),
+  /** True while nothing is stored (built-in defaults). */
+  is_default: z.boolean(),
+  updated_at: InstantSchema.nullable(),
+  /** What the merchant set. Null brand and text values inherit the account branding. */
+  options: CheckoutConfigurationOptionsSchema,
+  /** What the hosted checkout renders for this account outside a session (preview). */
+  resolved: CheckoutSessionCheckoutConfigurationSchema,
+});
+export type CheckoutConfiguration = z.infer<typeof CheckoutConfigurationSchema>;
+
+export const CheckoutConfigurationPatchParamsLayoutSchema = z.strictObject({
+  style: CheckoutSessionCheckoutConfigurationLayoutStyleSchema.optional(),
+  summary_position: CheckoutSessionCheckoutConfigurationLayoutSummaryPositionSchema.optional(),
+  mobile_summary: CheckoutSessionCheckoutConfigurationLayoutMobileSummarySchema.optional(),
+});
+export type CheckoutConfigurationPatchParamsLayout = z.input<typeof CheckoutConfigurationPatchParamsLayoutSchema>;
+
+export const CheckoutConfigurationPatchParamsBrandSchema = z.strictObject({
+  display_name: z.string().min(1).max(60).nullable().optional(),
+  logo_url: z.string().max(2048).nullable().optional(),
+  icon_url: z.string().max(2048).nullable().optional(),
+  logo_placement: CheckoutSessionCheckoutConfigurationBrandLogoPlacementSchema.optional(),
+  logo_size: CheckoutSessionCheckoutConfigurationBrandLogoSizeSchema.optional(),
+  show_display_name: z.boolean().optional(),
+  color_primary: z.string().nullable().optional(),
+  color_accent: z.string().nullable().optional(),
+  color_background: z.string().nullable().optional(),
+  color_text: z.string().nullable().optional(),
+  theme: CheckoutSessionCheckoutConfigurationBrandThemeSchema.nullable().optional(),
+  border_radius: z.number().int().nonnegative().max(24).nullable().optional(),
+  font_family: CheckoutSessionCheckoutConfigurationBrandFontFamilySchema.nullable().optional(),
+  button_style: CheckoutSessionCheckoutConfigurationBrandButtonStyleSchema.optional(),
+  button_shape: CheckoutSessionCheckoutConfigurationBrandButtonShapeSchema.optional(),
+  background_type: CheckoutSessionCheckoutConfigurationBrandBackgroundTypeSchema.optional(),
+  background_image_url: z.string().max(2048).nullable().optional(),
+});
+export type CheckoutConfigurationPatchParamsBrand = z.input<typeof CheckoutConfigurationPatchParamsBrandSchema>;
+
+export const CheckoutConfigurationPatchParamsTextsSchema = z.strictObject({
+  header_text: z.string().min(1).max(120).nullable().optional(),
+  footer_text: z.string().min(1).max(300).nullable().optional(),
+  submit_label: CheckoutSessionCheckoutConfigurationTextsSubmitLabelSchema.optional(),
+  cancel_link_text: z.string().min(1).max(40).nullable().optional(),
+});
+export type CheckoutConfigurationPatchParamsTexts = z.input<typeof CheckoutConfigurationPatchParamsTextsSchema>;
+
+export const CheckoutConfigurationPatchParamsCustomerFieldsSchema = z.strictObject({
+  name: CheckoutSessionCheckoutConfigurationCustomerFieldsNameSchema.optional(),
+  email: CheckoutSessionCheckoutConfigurationCustomerFieldsEmailSchema.optional(),
+  phone: CheckoutSessionCheckoutConfigurationCustomerFieldsNameSchema.optional(),
+  billing_address: CheckoutSessionCheckoutConfigurationCustomerFieldsNameSchema.optional(),
+  shipping_address: CheckoutSessionCheckoutConfigurationCustomerFieldsNameSchema.optional(),
+  tax_id: CheckoutSessionCheckoutConfigurationCustomerFieldsNameSchema.optional(),
+  company: CheckoutSessionCheckoutConfigurationCustomerFieldsNameSchema.optional(),
+});
+export type CheckoutConfigurationPatchParamsCustomerFields = z.input<typeof CheckoutConfigurationPatchParamsCustomerFieldsSchema>;
+
+export const CheckoutConfigurationPatchParamsCustomFieldOptionSchema = z.strictObject({
+  value: z.string().min(1).max(60),
+  label: z.string().min(1).max(60),
+});
+export type CheckoutConfigurationPatchParamsCustomFieldOption = z.input<typeof CheckoutConfigurationPatchParamsCustomFieldOptionSchema>;
+
+export const CheckoutConfigurationPatchParamsCustomFieldSchema = z.strictObject({
+  key: z.string(),
+  label: z.string().min(1).max(60),
+  type: CheckoutSessionCheckoutConfigurationCustomFieldTypeSchema,
+  required: z.boolean(),
+  placeholder: z.string().min(1).max(80).nullable(),
+  options: z.array(CheckoutConfigurationPatchParamsCustomFieldOptionSchema).max(20),
+});
+export type CheckoutConfigurationPatchParamsCustomField = z.input<typeof CheckoutConfigurationPatchParamsCustomFieldSchema>;
+
+export const CheckoutConfigurationPatchParamsConsentSchema = z.strictObject({
+  terms_enabled: z.boolean().optional(),
+  terms_label: z.string().min(1).max(200).nullable().optional(),
+  terms_url: z.string().max(2048).nullable().optional(),
+});
+export type CheckoutConfigurationPatchParamsConsent = z.input<typeof CheckoutConfigurationPatchParamsConsentSchema>;
+
+export const CheckoutConfigurationPatchParamsPoliciesSchema = z.strictObject({
+  privacy_url: z.string().max(2048).nullable().optional(),
+  terms_url: z.string().max(2048).nullable().optional(),
+  refund_url: z.string().max(2048).nullable().optional(),
+  show_in_footer: z.boolean().optional(),
+});
+export type CheckoutConfigurationPatchParamsPolicies = z.input<typeof CheckoutConfigurationPatchParamsPoliciesSchema>;
+
+export const CheckoutConfigurationPatchParamsPaymentMethodsSchema = z.strictObject({
+  order: z.array(CreatePaymentParamsPreferencesMethodKindSchema).max(5).optional(),
+  hidden: z.array(CreatePaymentParamsPreferencesMethodKindSchema).max(4).optional(),
+});
+export type CheckoutConfigurationPatchParamsPaymentMethods = z.input<typeof CheckoutConfigurationPatchParamsPaymentMethodsSchema>;
+
+export const CheckoutConfigurationPatchParamsLocaleSchema = z.strictObject({
+  default: CheckoutSessionCheckoutConfigurationLocaleDefaultSchema.optional(),
+  allowed: z.array(CheckoutSessionCheckoutConfigurationLocaleAllowedSchema).min(1).max(5).optional(),
+});
+export type CheckoutConfigurationPatchParamsLocale = z.input<typeof CheckoutConfigurationPatchParamsLocaleSchema>;
+
+export const CheckoutConfigurationPatchParamsSummarySchema = z.strictObject({
+  show_line_items: z.boolean().optional(),
+  show_quantity: z.boolean().optional(),
+  show_images: z.boolean().optional(),
+  show_descriptions: z.boolean().optional(),
+  show_tax_lines: z.boolean().optional(),
+});
+export type CheckoutConfigurationPatchParamsSummary = z.input<typeof CheckoutConfigurationPatchParamsSummarySchema>;
+
+export const CheckoutConfigurationPatchParamsCompletionSchema = z.strictObject({
+  behaviour: CheckoutSessionCheckoutConfigurationCompletionBehaviourSchema.optional(),
+  message: z.string().min(1).max(500).nullable().optional(),
+  redirect_delay_seconds: z.number().int().nonnegative().max(30).optional(),
+});
+export type CheckoutConfigurationPatchParamsCompletion = z.input<typeof CheckoutConfigurationPatchParamsCompletionSchema>;
+
+export const CheckoutConfigurationPatchParamsSessionSchema = z.strictObject({
+  expiry_minutes: z.number().int().min(5).max(1440).optional(),
+});
+export type CheckoutConfigurationPatchParamsSession = z.input<typeof CheckoutConfigurationPatchParamsSessionSchema>;
+
+export const CheckoutConfigurationPatchParamsSupportSchema = z.strictObject({
+  show: z.boolean().optional(),
+  email: z.email().max(254).nullable().optional(),
+  url: z.string().max(2048).nullable().optional(),
+  phone: z.string().min(1).max(32).nullable().optional(),
+});
+export type CheckoutConfigurationPatchParamsSupport = z.input<typeof CheckoutConfigurationPatchParamsSupportSchema>;
+
+export const CheckoutConfigurationPatchParamsSchema = z.strictObject({
+  /** Account whose checkout configuration is updated. */
+  account_id: z.string().optional(),
+  layout: CheckoutConfigurationPatchParamsLayoutSchema.optional(),
+  brand: CheckoutConfigurationPatchParamsBrandSchema.optional(),
+  texts: CheckoutConfigurationPatchParamsTextsSchema.optional(),
+  customer_fields: CheckoutConfigurationPatchParamsCustomerFieldsSchema.optional(),
+  custom_fields: z.array(CheckoutConfigurationPatchParamsCustomFieldSchema).max(3).optional(),
+  consent: CheckoutConfigurationPatchParamsConsentSchema.optional(),
+  policies: CheckoutConfigurationPatchParamsPoliciesSchema.optional(),
+  payment_methods: CheckoutConfigurationPatchParamsPaymentMethodsSchema.optional(),
+  locale: CheckoutConfigurationPatchParamsLocaleSchema.optional(),
+  summary: CheckoutConfigurationPatchParamsSummarySchema.optional(),
+  completion: CheckoutConfigurationPatchParamsCompletionSchema.optional(),
+  session: CheckoutConfigurationPatchParamsSessionSchema.optional(),
+  support: CheckoutConfigurationPatchParamsSupportSchema.optional(),
+  /** The `version` the editor read. A newer stored version answers 409 `checkout_configuration_version_conflict`. */
+  expected_version: z.number().int().nonnegative().optional(),
+});
+export type CheckoutConfigurationPatchParams = z.input<typeof CheckoutConfigurationPatchParamsSchema>;
+
+export const ResetCheckoutConfigurationParamsSchema = z.strictObject({
+  /** Account whose checkout configuration is reset. */
+  account_id: z.string().optional(),
+});
+export type ResetCheckoutConfigurationParams = z.input<typeof ResetCheckoutConfigurationParamsSchema>;

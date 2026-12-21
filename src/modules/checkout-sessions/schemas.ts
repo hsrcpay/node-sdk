@@ -5,6 +5,7 @@ import { CurrencySchema, InstantSchema, MetadataSchema, PageParamsSchema } from 
 import { PendingInvoiceItemInvoiceResultLineTypeSchema } from "../customers/schemas";
 import {
   AvailablePaymentMethodsMethodSchema,
+  CreatePaymentParamsPreferencesMethodKindSchema,
   PaymentNextActionClientConfirmSchema,
   PaymentNextActionPushTransferSchema,
   PaymentNextActionQrSchema,
@@ -70,6 +71,126 @@ export type CheckoutSessionLineItemCatalogPriceInterval = z.infer<typeof Checkou
 export const CheckoutSessionInvoiceStatus = { OPEN: "open", PAID: "paid", VOID: "void", EXPIRED: "expired" } as const;
 export const CheckoutSessionInvoiceStatusSchema = z.enum(CheckoutSessionInvoiceStatus);
 export type CheckoutSessionInvoiceStatus = z.infer<typeof CheckoutSessionInvoiceStatusSchema>;
+
+export const CheckoutSessionCheckoutConfigurationBrandLogoPlacement = { HEADER: "header", SUMMARY: "summary" } as const;
+export const CheckoutSessionCheckoutConfigurationBrandLogoPlacementSchema = z.enum(CheckoutSessionCheckoutConfigurationBrandLogoPlacement);
+export type CheckoutSessionCheckoutConfigurationBrandLogoPlacement = z.infer<typeof CheckoutSessionCheckoutConfigurationBrandLogoPlacementSchema>;
+
+export const CheckoutSessionCheckoutConfigurationBrandLogoSize = { SM: "sm", MD: "md", LG: "lg" } as const;
+export const CheckoutSessionCheckoutConfigurationBrandLogoSizeSchema = z.enum(CheckoutSessionCheckoutConfigurationBrandLogoSize);
+export type CheckoutSessionCheckoutConfigurationBrandLogoSize = z.infer<typeof CheckoutSessionCheckoutConfigurationBrandLogoSizeSchema>;
+
+export const CheckoutSessionCheckoutConfigurationBrandTheme = { LIGHT: "light", DARK: "dark", AUTO: "auto" } as const;
+export const CheckoutSessionCheckoutConfigurationBrandThemeSchema = z.enum(CheckoutSessionCheckoutConfigurationBrandTheme);
+export type CheckoutSessionCheckoutConfigurationBrandTheme = z.infer<typeof CheckoutSessionCheckoutConfigurationBrandThemeSchema>;
+
+export const CheckoutSessionCheckoutConfigurationBrandFontFamily = {
+  SYSTEM: "system",
+  INTER: "inter",
+  ROBOTO: "roboto",
+  OPEN_SANS: "open_sans",
+  LATO: "lato",
+  POPPINS: "poppins",
+  IBM_PLEX_SANS: "ibm_plex_sans",
+  SOURCE_SANS_3: "source_sans_3",
+} as const;
+export const CheckoutSessionCheckoutConfigurationBrandFontFamilySchema = z.enum(CheckoutSessionCheckoutConfigurationBrandFontFamily);
+export type CheckoutSessionCheckoutConfigurationBrandFontFamily = z.infer<typeof CheckoutSessionCheckoutConfigurationBrandFontFamilySchema>;
+
+export const CheckoutSessionCheckoutConfigurationBrandButtonStyle = { SOLID: "solid", OUTLINE: "outline" } as const;
+export const CheckoutSessionCheckoutConfigurationBrandButtonStyleSchema = z.enum(CheckoutSessionCheckoutConfigurationBrandButtonStyle);
+export type CheckoutSessionCheckoutConfigurationBrandButtonStyle = z.infer<typeof CheckoutSessionCheckoutConfigurationBrandButtonStyleSchema>;
+
+export const CheckoutSessionCheckoutConfigurationBrandButtonShape = {
+  ROUNDED: "rounded",
+  PILL: "pill",
+  SQUARE: "square",
+} as const;
+export const CheckoutSessionCheckoutConfigurationBrandButtonShapeSchema = z.enum(CheckoutSessionCheckoutConfigurationBrandButtonShape);
+export type CheckoutSessionCheckoutConfigurationBrandButtonShape = z.infer<typeof CheckoutSessionCheckoutConfigurationBrandButtonShapeSchema>;
+
+export const CheckoutSessionCheckoutConfigurationBrandBackgroundType = { SOLID: "solid", IMAGE: "image" } as const;
+export const CheckoutSessionCheckoutConfigurationBrandBackgroundTypeSchema = z.enum(CheckoutSessionCheckoutConfigurationBrandBackgroundType);
+export type CheckoutSessionCheckoutConfigurationBrandBackgroundType = z.infer<typeof CheckoutSessionCheckoutConfigurationBrandBackgroundTypeSchema>;
+
+export const CheckoutSessionCheckoutConfigurationLayoutStyle = {
+  TWO_COLUMN: "two_column",
+  SINGLE_COLUMN: "single_column",
+} as const;
+export const CheckoutSessionCheckoutConfigurationLayoutStyleSchema = z.enum(CheckoutSessionCheckoutConfigurationLayoutStyle);
+export type CheckoutSessionCheckoutConfigurationLayoutStyle = z.infer<typeof CheckoutSessionCheckoutConfigurationLayoutStyleSchema>;
+
+export const CheckoutSessionCheckoutConfigurationLayoutSummaryPosition = { START: "start", END: "end" } as const;
+export const CheckoutSessionCheckoutConfigurationLayoutSummaryPositionSchema = z.enum(CheckoutSessionCheckoutConfigurationLayoutSummaryPosition);
+export type CheckoutSessionCheckoutConfigurationLayoutSummaryPosition = z.infer<typeof CheckoutSessionCheckoutConfigurationLayoutSummaryPositionSchema>;
+
+export const CheckoutSessionCheckoutConfigurationLayoutMobileSummary = {
+  EXPANDED: "expanded",
+  COLLAPSED: "collapsed",
+} as const;
+export const CheckoutSessionCheckoutConfigurationLayoutMobileSummarySchema = z.enum(CheckoutSessionCheckoutConfigurationLayoutMobileSummary);
+export type CheckoutSessionCheckoutConfigurationLayoutMobileSummary = z.infer<typeof CheckoutSessionCheckoutConfigurationLayoutMobileSummarySchema>;
+
+export const CheckoutSessionCheckoutConfigurationTextsSubmitLabel = {
+  AUTO: "auto",
+  PAY: "pay",
+  DONATE: "donate",
+  SUBSCRIBE: "subscribe",
+  BOOK: "book",
+} as const;
+export const CheckoutSessionCheckoutConfigurationTextsSubmitLabelSchema = z.enum(CheckoutSessionCheckoutConfigurationTextsSubmitLabel);
+export type CheckoutSessionCheckoutConfigurationTextsSubmitLabel = z.infer<typeof CheckoutSessionCheckoutConfigurationTextsSubmitLabelSchema>;
+
+export const CheckoutSessionCheckoutConfigurationCustomerFieldsName = {
+  HIDDEN: "hidden",
+  OPTIONAL: "optional",
+  REQUIRED: "required",
+} as const;
+export const CheckoutSessionCheckoutConfigurationCustomerFieldsNameSchema = z.enum(CheckoutSessionCheckoutConfigurationCustomerFieldsName);
+export type CheckoutSessionCheckoutConfigurationCustomerFieldsName = z.infer<typeof CheckoutSessionCheckoutConfigurationCustomerFieldsNameSchema>;
+
+export const CheckoutSessionCheckoutConfigurationCustomerFieldsEmail = {
+  OPTIONAL: "optional",
+  REQUIRED: "required",
+} as const;
+export const CheckoutSessionCheckoutConfigurationCustomerFieldsEmailSchema = z.enum(CheckoutSessionCheckoutConfigurationCustomerFieldsEmail);
+export type CheckoutSessionCheckoutConfigurationCustomerFieldsEmail = z.infer<typeof CheckoutSessionCheckoutConfigurationCustomerFieldsEmailSchema>;
+
+export const CheckoutSessionCheckoutConfigurationCustomFieldType = {
+  TEXT: "text",
+  NUMBER: "number",
+  DROPDOWN: "dropdown",
+} as const;
+export const CheckoutSessionCheckoutConfigurationCustomFieldTypeSchema = z.enum(CheckoutSessionCheckoutConfigurationCustomFieldType);
+export type CheckoutSessionCheckoutConfigurationCustomFieldType = z.infer<typeof CheckoutSessionCheckoutConfigurationCustomFieldTypeSchema>;
+
+export const CheckoutSessionCheckoutConfigurationLocaleDefault = {
+  AUTO: "auto",
+  EN: "en",
+  TR: "tr",
+  DE: "de",
+  FR: "fr",
+  RU: "ru",
+} as const;
+export const CheckoutSessionCheckoutConfigurationLocaleDefaultSchema = z.enum(CheckoutSessionCheckoutConfigurationLocaleDefault);
+export type CheckoutSessionCheckoutConfigurationLocaleDefault = z.infer<typeof CheckoutSessionCheckoutConfigurationLocaleDefaultSchema>;
+
+export const CheckoutSessionCheckoutConfigurationLocaleAllowed = {
+  EN: "en",
+  TR: "tr",
+  DE: "de",
+  FR: "fr",
+  RU: "ru",
+} as const;
+export const CheckoutSessionCheckoutConfigurationLocaleAllowedSchema = z.enum(CheckoutSessionCheckoutConfigurationLocaleAllowed);
+export type CheckoutSessionCheckoutConfigurationLocaleAllowed = z.infer<typeof CheckoutSessionCheckoutConfigurationLocaleAllowedSchema>;
+
+export const CheckoutSessionCheckoutConfigurationCompletionBehaviour = {
+  REDIRECT: "redirect",
+  MESSAGE: "message",
+} as const;
+export const CheckoutSessionCheckoutConfigurationCompletionBehaviourSchema = z.enum(CheckoutSessionCheckoutConfigurationCompletionBehaviour);
+export type CheckoutSessionCheckoutConfigurationCompletionBehaviour = z.infer<typeof CheckoutSessionCheckoutConfigurationCompletionBehaviourSchema>;
 
 export const CheckoutSessionCustomFieldsSchemaSchema = z.looseObject({
   key: z.string(),
@@ -209,6 +330,139 @@ export const CheckoutSessionInvoiceSchema = z.looseObject({
 });
 export type CheckoutSessionInvoice = z.infer<typeof CheckoutSessionInvoiceSchema>;
 
+export const CheckoutSessionCheckoutConfigurationBrandSchema = z.looseObject({
+  display_name: z.string().nullable(),
+  logo_url: z.string().nullable(),
+  icon_url: z.string().nullable(),
+  logo_placement: CheckoutSessionCheckoutConfigurationBrandLogoPlacementSchema,
+  logo_size: CheckoutSessionCheckoutConfigurationBrandLogoSizeSchema,
+  show_display_name: z.boolean(),
+  color_primary: z.string(),
+  color_accent: z.string(),
+  color_background: z.string(),
+  color_text: z.string(),
+  theme: CheckoutSessionCheckoutConfigurationBrandThemeSchema,
+  border_radius: z.number().int(),
+  font_family: CheckoutSessionCheckoutConfigurationBrandFontFamilySchema,
+  button_style: CheckoutSessionCheckoutConfigurationBrandButtonStyleSchema,
+  button_shape: CheckoutSessionCheckoutConfigurationBrandButtonShapeSchema,
+  background_type: CheckoutSessionCheckoutConfigurationBrandBackgroundTypeSchema,
+  background_image_url: z.string().nullable(),
+});
+export type CheckoutSessionCheckoutConfigurationBrand = z.infer<typeof CheckoutSessionCheckoutConfigurationBrandSchema>;
+
+export const CheckoutSessionCheckoutConfigurationLayoutSchema = z.looseObject({
+  style: CheckoutSessionCheckoutConfigurationLayoutStyleSchema,
+  summary_position: CheckoutSessionCheckoutConfigurationLayoutSummaryPositionSchema,
+  mobile_summary: CheckoutSessionCheckoutConfigurationLayoutMobileSummarySchema,
+});
+export type CheckoutSessionCheckoutConfigurationLayout = z.infer<typeof CheckoutSessionCheckoutConfigurationLayoutSchema>;
+
+export const CheckoutSessionCheckoutConfigurationTextsSchema = z.looseObject({
+  header_text: z.string().nullable(),
+  footer_text: z.string().nullable(),
+  submit_label: CheckoutSessionCheckoutConfigurationTextsSubmitLabelSchema,
+  cancel_link_text: z.string().nullable(),
+});
+export type CheckoutSessionCheckoutConfigurationTexts = z.infer<typeof CheckoutSessionCheckoutConfigurationTextsSchema>;
+
+export const CheckoutSessionCheckoutConfigurationCustomerFieldsSchema = z.looseObject({
+  name: CheckoutSessionCheckoutConfigurationCustomerFieldsNameSchema,
+  email: CheckoutSessionCheckoutConfigurationCustomerFieldsEmailSchema,
+  phone: CheckoutSessionCheckoutConfigurationCustomerFieldsNameSchema,
+  billing_address: CheckoutSessionCheckoutConfigurationCustomerFieldsNameSchema,
+  shipping_address: CheckoutSessionCheckoutConfigurationCustomerFieldsNameSchema,
+  tax_id: CheckoutSessionCheckoutConfigurationCustomerFieldsNameSchema,
+  company: CheckoutSessionCheckoutConfigurationCustomerFieldsNameSchema,
+});
+export type CheckoutSessionCheckoutConfigurationCustomerFields = z.infer<typeof CheckoutSessionCheckoutConfigurationCustomerFieldsSchema>;
+
+export const CheckoutSessionCheckoutConfigurationCustomFieldOptionSchema = z.looseObject({
+  value: z.string(),
+  label: z.string(),
+});
+export type CheckoutSessionCheckoutConfigurationCustomFieldOption = z.infer<typeof CheckoutSessionCheckoutConfigurationCustomFieldOptionSchema>;
+
+export const CheckoutSessionCheckoutConfigurationCustomFieldSchema = z.looseObject({
+  key: z.string(),
+  label: z.string(),
+  type: CheckoutSessionCheckoutConfigurationCustomFieldTypeSchema,
+  required: z.boolean(),
+  placeholder: z.string().nullable(),
+  options: z.array(CheckoutSessionCheckoutConfigurationCustomFieldOptionSchema),
+});
+export type CheckoutSessionCheckoutConfigurationCustomField = z.infer<typeof CheckoutSessionCheckoutConfigurationCustomFieldSchema>;
+
+export const CheckoutSessionCheckoutConfigurationConsentSchema = z.looseObject({
+  terms_enabled: z.boolean(),
+  terms_label: z.string().nullable(),
+  terms_url: z.string().nullable(),
+});
+export type CheckoutSessionCheckoutConfigurationConsent = z.infer<typeof CheckoutSessionCheckoutConfigurationConsentSchema>;
+
+export const CheckoutSessionCheckoutConfigurationPoliciesSchema = z.looseObject({
+  privacy_url: z.string().nullable(),
+  terms_url: z.string().nullable(),
+  refund_url: z.string().nullable(),
+  show_in_footer: z.boolean(),
+});
+export type CheckoutSessionCheckoutConfigurationPolicies = z.infer<typeof CheckoutSessionCheckoutConfigurationPoliciesSchema>;
+
+export const CheckoutSessionCheckoutConfigurationPaymentMethodsSchema = z.looseObject({
+  order: z.array(CreatePaymentParamsPreferencesMethodKindSchema),
+  hidden: z.array(CreatePaymentParamsPreferencesMethodKindSchema),
+});
+export type CheckoutSessionCheckoutConfigurationPaymentMethods = z.infer<typeof CheckoutSessionCheckoutConfigurationPaymentMethodsSchema>;
+
+export const CheckoutSessionCheckoutConfigurationLocaleSchema = z.looseObject({
+  default: CheckoutSessionCheckoutConfigurationLocaleDefaultSchema,
+  allowed: z.array(CheckoutSessionCheckoutConfigurationLocaleAllowedSchema),
+});
+export type CheckoutSessionCheckoutConfigurationLocale = z.infer<typeof CheckoutSessionCheckoutConfigurationLocaleSchema>;
+
+export const CheckoutSessionCheckoutConfigurationSummarySchema = z.looseObject({
+  show_line_items: z.boolean(),
+  show_quantity: z.boolean(),
+  show_images: z.boolean(),
+  show_descriptions: z.boolean(),
+  show_tax_lines: z.boolean(),
+});
+export type CheckoutSessionCheckoutConfigurationSummary = z.infer<typeof CheckoutSessionCheckoutConfigurationSummarySchema>;
+
+export const CheckoutSessionCheckoutConfigurationCompletionSchema = z.looseObject({
+  behaviour: CheckoutSessionCheckoutConfigurationCompletionBehaviourSchema,
+  message: z.string().nullable(),
+  redirect_delay_seconds: z.number().int(),
+});
+export type CheckoutSessionCheckoutConfigurationCompletion = z.infer<typeof CheckoutSessionCheckoutConfigurationCompletionSchema>;
+
+export const CheckoutSessionCheckoutConfigurationSupportSchema = z.looseObject({
+  show: z.boolean(),
+  email: z.string().nullable(),
+  url: z.string().nullable(),
+  phone: z.string().nullable(),
+});
+export type CheckoutSessionCheckoutConfigurationSupport = z.infer<typeof CheckoutSessionCheckoutConfigurationSupportSchema>;
+
+/**
+ * Hosted checkout reads only: how the page looks and behaves, the account branding merged with the account's checkout configuration and this session's own fields (`collect_*`, custom fields, payment link name and logo). `payment_methods` is already filtered and ordered by it.
+ */
+export const CheckoutSessionCheckoutConfigurationSchema = z.looseObject({
+  brand: CheckoutSessionCheckoutConfigurationBrandSchema,
+  layout: CheckoutSessionCheckoutConfigurationLayoutSchema,
+  texts: CheckoutSessionCheckoutConfigurationTextsSchema,
+  customer_fields: CheckoutSessionCheckoutConfigurationCustomerFieldsSchema,
+  custom_fields: z.array(CheckoutSessionCheckoutConfigurationCustomFieldSchema),
+  consent: CheckoutSessionCheckoutConfigurationConsentSchema,
+  policies: CheckoutSessionCheckoutConfigurationPoliciesSchema,
+  payment_methods: CheckoutSessionCheckoutConfigurationPaymentMethodsSchema,
+  locale: CheckoutSessionCheckoutConfigurationLocaleSchema,
+  summary: CheckoutSessionCheckoutConfigurationSummarySchema,
+  completion: CheckoutSessionCheckoutConfigurationCompletionSchema,
+  support: CheckoutSessionCheckoutConfigurationSupportSchema,
+});
+export type CheckoutSessionCheckoutConfiguration = z.infer<typeof CheckoutSessionCheckoutConfigurationSchema>;
+
 export const CheckoutSessionSchema = z.looseObject({
   object: z.literal("checkout_session"),
   id: z.string(),
@@ -275,6 +529,10 @@ export const CheckoutSessionSchema = z.looseObject({
    * Hosted checkout reads only: the invoice this session pays (sessions opened from an invoice pay link), with its lines and totals and the public token of its hosted invoice page; null for any other session.
    */
   invoice: CheckoutSessionInvoiceSchema.nullable().optional(),
+  /**
+   * Hosted checkout reads only: how the page looks and behaves, the account branding merged with the account's checkout configuration and this session's own fields (`collect_*`, custom fields, payment link name and logo). `payment_methods` is already filtered and ordered by it.
+   */
+  checkout_configuration: CheckoutSessionCheckoutConfigurationSchema.optional(),
 });
 export type CheckoutSession = z.infer<typeof CheckoutSessionSchema>;
 
@@ -340,6 +598,14 @@ export const PrepareCheckoutParamsPayerSchema = z.strictObject({
   billing_address: z.record(z.string(), z.unknown()).nullable().optional(),
   shipping_address: z.record(z.string(), z.unknown()).nullable().optional(),
   custom_fields_values: z.record(z.string(), z.unknown()).optional(),
+  /** Asked when the checkout configuration shows the tax ID field; stored in `billing_address.tax_id`. */
+  tax_id: z.string().max(64).optional(),
+  /** Asked when the checkout configuration shows the company field; stored in `billing_address.company`. */
+  company: z.string().max(120).optional(),
+  /**
+   * The payer ticked the terms checkbox. Required when the checkout configuration enables it; the acceptance time is kept in `metadata.terms_accepted_at`.
+   */
+  terms_accepted: z.boolean().optional(),
 });
 export type PrepareCheckoutParamsPayer = z.input<typeof PrepareCheckoutParamsPayerSchema>;
 

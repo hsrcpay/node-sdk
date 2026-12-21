@@ -665,6 +665,10 @@ export const ConfirmPaymentParamsSchema = z.strictObject({
    */
   drivers: z.array(BrowserDriverSchema).max(8).optional(),
   /**
+   * Where the customer's browser goes after a full page step (bank 3D Secure page), with `payment_id` and `redirect_status` (`succeeded`, `failed`, `processing`) added to its query. `https`, or `http://localhost` in sandbox; at most 2048 characters. With a publishable key its origin must be a registered card entry origin. Without it the browser lands on the hosted result page.
+   */
+  return_url: z.string().min(1).max(2048).optional(),
+  /**
    * Optional override of the payment's preferences for this confirm (card authentication, capture, pinned `configIds`). Fields left out keep the payment's value.
    */
   preferences: ConfirmPaymentParamsPreferencesSchema.optional(),

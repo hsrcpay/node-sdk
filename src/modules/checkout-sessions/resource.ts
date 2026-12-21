@@ -95,7 +95,7 @@ export class PublicCheckoutSessionsResource extends Resource {
   }
 
   /**
-   * Publishable-key + session token. Optional payer snapshot, readiness checks, customer resolve, PENDING -> PROCESSING, then creates (or reuses) payment. Confirm via `POST /v1/payments/:id/confirm`. For CUSTOMER_INPUT amounts use PATCH `/token/:token/amount` first.
+   * Publishable-key + session token. Optional payer snapshot, readiness checks, customer resolve, PENDING -> PROCESSING, then creates (or reuses) payment. Confirm via `POST /v1/payments/:id/confirm`. For CUSTOMER_INPUT amounts use PATCH `/token/:token/amount` first. Fields the checkout configuration marks required (and the terms checkbox) answer 422 `checkout_fields_missing` with `fields` when empty.
    */
   prepare(
     token: string,

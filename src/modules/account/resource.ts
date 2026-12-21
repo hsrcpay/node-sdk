@@ -15,10 +15,20 @@ import {
   AccountSchema,
   type AccountSettings,
   AccountSettingsSchema,
+  type Branding,
+  BrandingSchema,
+  type CheckoutConfiguration,
+  type CheckoutConfigurationPatchParams,
+  CheckoutConfigurationPatchParamsSchema,
+  CheckoutConfigurationSchema,
   type ListAccountActivityParams,
   ListAccountActivityParamsSchema,
   type ListSettingsAuditParams,
   ListSettingsAuditParamsSchema,
+  type ResetCheckoutConfigurationParams,
+  ResetCheckoutConfigurationParamsSchema,
+  type RetrieveCheckoutConfigurationParams,
+  RetrieveCheckoutConfigurationParamsSchema,
   type UpdateAccountParams,
   UpdateAccountParamsSchema,
   type UpdateAccountSettingsParams,
@@ -76,14 +86,69 @@ export class AccountActivityResource extends Resource {
   }
 }
 
+export class AccountBrandingResource extends Resource {
+  /**
+   * The branding of the key's account (`branding.*` settings, defaults filled, the display name falls back to the account name). Readable with a publishable key from any origin; hosted pages, checkout and Elements apply it.
+   */
+  retrieve(options: RequestOptions = {}): APIPromise<Branding> {
+    const path = "/v1/branding";
+    return this.http.data({ method: "GET", path, ...options }, BrandingSchema);
+  }
+}
+
+export class CheckoutConfigurationsResource extends Resource {
+  /**
+   * Returns how the account's hosted checkout looks and behaves in this mode: the stored options (built-in defaults until the first write) and the resolved view merged with the account branding.
+   */
+  retrieve(
+    params: RetrieveCheckoutConfigurationParams = {},
+    options: RequestOptions = {},
+  ): APIPromise<CheckoutConfiguration> {
+    const path = "/v1/checkout-configuration";
+    const query = this.input(RetrieveCheckoutConfigurationParamsSchema, params, "account.checkoutConfiguration.retrieve params");
+    return this.http.data({ method: "GET", path, query, ...options }, CheckoutConfigurationSchema);
+  }
+
+  /**
+   * Partially updates the checkout configuration. Omitted groups and fields keep their values; `custom_fields` is replaced as a whole. A configuration that breaks a rule answers 400 `checkout_configuration_invalid` with `violations`.
+   */
+  update(
+    params: CheckoutConfigurationPatchParams = {},
+    options: MutationOptions = {},
+  ): APIPromise<CheckoutConfiguration> {
+    const path = "/v1/checkout-configuration";
+    const { account_id, ...body } = this.input(CheckoutConfigurationPatchParamsSchema, params, "account.checkoutConfiguration.update params");
+    return this.http.data(
+      { method: "PATCH", path, query: { account_id }, body, retry: false, ...options },
+      CheckoutConfigurationSchema,
+    );
+  }
+
+  /**
+   * Drops every checkout option of the account in this mode, back to the built-in defaults. The account branding stays.
+   */
+  reset(
+    params: ResetCheckoutConfigurationParams = {},
+    options: MutationOptions = {},
+  ): APIPromise<CheckoutConfiguration> {
+    const path = "/v1/checkout-configuration/reset";
+    const query = this.input(ResetCheckoutConfigurationParamsSchema, params, "account.checkoutConfiguration.reset params");
+    return this.http.data({ method: "POST", path, query, idempotent: true, ...options }, CheckoutConfigurationSchema);
+  }
+}
+
 export class AccountResource extends Resource {
   readonly settings: AccountSettingsResource;
   readonly activity: AccountActivityResource;
+  readonly branding: AccountBrandingResource;
+  readonly checkoutConfiguration: CheckoutConfigurationsResource;
 
   constructor(http: HttpClient) {
     super(http);
     this.settings = new AccountSettingsResource(http);
     this.activity = new AccountActivityResource(http);
+    this.branding = new AccountBrandingResource(http);
+    this.checkoutConfiguration = new CheckoutConfigurationsResource(http);
   }
 
   /** Get account */
