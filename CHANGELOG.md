@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.1.0](https://github.com/hsrcpay/node-sdk/compare/v2.0.0...v2.1.0) (2026-12-21)
+
+
+### ⚠ BREAKING CHANGES
+
+* PaymentMethod and the transaction payment method drop is_guest, save_preference and second_fingerprint; they carry usage (single_use or saved), and PaymentMethod also saved_from_id and consumed_at. Payment method status gains CONSUMED.
+
+### Features
+
+* account branding and checkout configuration, regenerated with sdkgen 0.1.1 ([9abf534](https://github.com/hsrcpay/node-sdk/commit/9abf534eda17cf9ecea8c11ddc71fabddaecae79))
+* payments.prepare, payments.preparations.retrieve and payments.continue, client_confirm next action and the provider catalog browser field (regenerated with sdkgen 0.1.1) ([95fd9b1](https://github.com/hsrcpay/node-sdk/commit/95fd9b13ac13db8c5b7452f6dc8459cd6c90033f))
+* public client payments.prepare for card entry origins, preparation risk entry and entry_origin, payment method usage (regenerated with sdkgen 0.1.1) ([3d4f054](https://github.com/hsrcpay/node-sdk/commit/3d4f054070585633d3d5ade5135190c8155b4c8f))
+
 ## [2.0.0](https://github.com/hsrcpay/node-sdk/compare/v2.0.1-rc.1...v2.0.0) (2026-12-19)
 
 
