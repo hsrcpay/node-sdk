@@ -124,6 +124,7 @@ export const SubscriptionSchema = z.looseObject({
   account_id: z.string(),
   customer_id: z.string(),
   payment_method_id: z.string().nullable(),
+  wallet_id: z.string().nullable(),
   currency: CurrencySchema,
   status: SubscriptionStatusSchema,
   /** ISO-8601 encoded timestamp string. */
@@ -172,6 +173,7 @@ export const CreateSubscriptionParamsSchema = z.strictObject({
   account_id: z.string().optional(),
   customer_id: z.string(),
   payment_method_id: z.string().nullable().optional(),
+  wallet_id: z.string().min(1).nullable().optional(),
   currency: CurrencySchema,
   items: z.array(CreateSubscriptionParamsItemSchema).min(1).max(20),
   metadata: MetadataSchema.optional(),
@@ -184,6 +186,7 @@ export type CreateSubscriptionParams = z.input<typeof CreateSubscriptionParamsSc
 
 export const UpdateSubscriptionParamsSubscriptionSchema = z.strictObject({
   payment_method_id: z.string().nullable().optional(),
+  wallet_id: z.string().min(1).nullable().optional(),
   metadata: MetadataSchema.optional(),
   collection_behavior: PendingInvoiceItemInvoiceResultCollectionBehaviorSchema.nullable().optional(),
   days_until_due: z.number().int().nonnegative().max(365).nullable().optional(),

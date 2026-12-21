@@ -3,6 +3,11 @@
 import { z } from "zod";
 import { CurrencySchema, InstantSchema, MetadataSchema, PageParamsSchema } from "../../core/schemas";
 
+/** `payment` sells something; `wallet_top_up` adds its amount to `wallet_id` once it is paid. */
+export const PaymentPurpose = { PAYMENT: "payment", WALLET_TOP_UP: "wallet_top_up" } as const;
+export const PaymentPurposeSchema = z.enum(PaymentPurpose);
+export type PaymentPurpose = z.infer<typeof PaymentPurposeSchema>;
+
 export const PaymentStatus = {
   CREATED: "CREATED",
   REQUIRES_PAYMENT_METHOD: "REQUIRES_PAYMENT_METHOD",
@@ -171,6 +176,13 @@ export const PaymentPreparationRiskEntry = {
 } as const;
 export const PaymentPreparationRiskEntrySchema = z.enum(PaymentPreparationRiskEntry);
 export type PaymentPreparationRiskEntry = z.infer<typeof PaymentPreparationRiskEntrySchema>;
+
+/**
+ * `original` (default): back to the card or method that paid, and to the wallet for its part. `wallet`: the customer gets the money as balance and nothing is asked from the provider.
+ */
+export const RefundPaymentParamsRefundTo = { ORIGINAL: "original", WALLET: "wallet" } as const;
+export const RefundPaymentParamsRefundToSchema = z.enum(RefundPaymentParamsRefundTo);
+export type RefundPaymentParamsRefundTo = z.infer<typeof RefundPaymentParamsRefundToSchema>;
 
 export const RefundPaymentParamsReason = {
   DEFAULT: "DEFAULT",
@@ -443,6 +455,14 @@ export const PaymentSchema = z.looseObject({
   /** Numeric amount as serialized in JSON (see API docs for minor units). */
   amount: z.number(),
   currency: CurrencySchema,
+  /** Sum of completed refunds, minor units. */
+  refunded_amount: z.number(),
+  /** `payment` sells something; `wallet_top_up` adds its amount to `wallet_id` once it is paid. */
+  purpose: PaymentPurposeSchema,
+  /** The wallet that pays a part of this payment, or the wallet a top-up credits. */
+  wallet_id: z.string().nullable(),
+  /** The part paid from the wallet, minor units; the rest is charged to the payment method. 0 for a top-up. */
+  wallet_amount: z.number(),
   status: PaymentStatusSchema,
   metadata: MetadataSchema.optional(),
   /** ISO-8601 encoded timestamp string. */
@@ -573,6 +593,10 @@ export const CreatePaymentParamsSchema = z.strictObject({
    * Catalog price this payment sells. Implies its product; currency must match. When `amount` is omitted, the price's unit amount is charged.
    */
   price_id: z.string().optional(),
+  /**
+   * The payment fills this wallet: its amount is credited once the payment succeeds. Must be a wallet of the account in the payment's currency, within the `wallets.top_up_min`, `wallets.top_up_max` and `wallets.max_balance` settings.
+   */
+  top_up_wallet_id: z.string().min(1).optional(),
   /** At most 100 keys; values are JSON-serializable. */
   metadata: MetadataSchema.optional(),
 });
@@ -822,6 +846,16 @@ export const RefundPaymentParamsDestinationSchema = z.strictObject({
 export type RefundPaymentParamsDestination = z.input<typeof RefundPaymentParamsDestinationSchema>;
 
 export const RefundPaymentParamsSchema = z.strictObject({
+  /**
+   * Minor units to refund. Everything not refunded yet when absent. Repeat the call to refund in parts, where the provider takes partial refunds.
+   */
+  amount: z.number().int().positive().optional(),
+  /**
+   * `original` (default): back to the card or method that paid, and to the wallet for its part. `wallet`: the customer gets the money as balance and nothing is asked from the provider.
+   */
+  refund_to: RefundPaymentParamsRefundToSchema.optional(),
+  /** `refund_to: wallet` only: the wallet that gets the money. Defaults to the wallet that paid part of the payment. */
+  wallet_id: z.string().min(1).optional(),
   reason: RefundPaymentParamsReasonSchema.optional(),
   reason_other: z.string().optional(),
   metadata: MetadataSchema.optional(),
@@ -831,6 +865,16 @@ export const RefundPaymentParamsSchema = z.strictObject({
   overpay_return: z.boolean().optional(),
 });
 export type RefundPaymentParams = z.input<typeof RefundPaymentParamsSchema>;
+
+export const ApplyWalletPaymentParamsSchema = z.strictObject({
+  /** Wallet of the same account and currency. */
+  wallet_id: z.string().min(1),
+  /** Minor units the wallet pays. As much as the wallet has, up to the payment amount, when absent. */
+  amount: z.number().int().positive().optional(),
+  /** Pay the whole payment with the wallet now. Refused when the wallet does not cover it. */
+  confirm: z.boolean().optional(),
+});
+export type ApplyWalletPaymentParams = z.input<typeof ApplyWalletPaymentParamsSchema>;
 
 export const AvailablePaymentMethodsMethodSchema = z.looseObject({
   /** For example `card:visa`, `wallet:cash_app_pay`. */

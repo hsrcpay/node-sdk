@@ -16,7 +16,7 @@ All amounts are integers in minor units. Currencies: `USD`, `TRY`, `EUR`, `GBP`,
 | `payments.continue(id, params, options?)` | `POST /v1/payments/:id/continue` | After the browser ran a `client_confirm` next action. |
 | `payments.capture(id, options?)` | `POST /v1/payments/:id/capture` | Captures an authorized payment in full. |
 | `payments.cancel(id, options?)` | `POST /v1/payments/:id/cancel` | Voids an authorized payment before capture. |
-| `payments.refund(id, params?, options?)` | `POST /v1/payments/:id/refund` | Refunds a succeeded payment in full, or returns the funds of a payment in `REQUIRES_REVIEW`. |
+| `payments.refund(id, params?, options?)` | `POST /v1/payments/:id/refund` | Refunds all of a succeeded payment or an `amount` of it, or returns the funds of a payment in `REQUIRES_REVIEW`. |
 | `payments.accept(id, options?)` | `POST /v1/payments/:id/accept` | Accepts the crypto funds of a payment in `REQUIRES_REVIEW`. |
 | `payments.methods(id, options?)` | `GET /v1/payments/:id/methods` | The methods the payment can be paid with. |
 | `payments.timeline(id, params?, options?)` | `GET /v1/payments/:id/timeline` | Routing, attempts, 3D Secure and fallbacks. Cursor with `starting_after`. |
@@ -117,6 +117,9 @@ await hsrcpay.payments.refund("pay_...", { reason: "CUSTOMER_REQUEST" });
 Reasons: `DEFAULT`, `CUSTOMER_REQUEST`, `RESTOCK`, `FRAUD`, `OTHER` (use `reason_other` with `OTHER`). A crypto refund
 also takes `destination` (`{ address, network, asset?, memo? }`, required when the provider refunds to an address) and
 `overpay_return: true` to send back only the overpaid part.
+
+`amount` refunds a part, where the provider takes partial refunds; repeat the call for the rest. `payment.refunded_amount`
+is the sum of completed refunds. `refund_to: "wallet"` gives the money back as [wallet](wallets.md) balance.
 
 ### Review
 

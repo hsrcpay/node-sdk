@@ -82,6 +82,10 @@ export const payment = (overrides: Record<string, unknown> = {}) => ({
   preferences: preferences(),
   next_action: null,
   routing_origin: null,
+  refunded_amount: 0,
+  purpose: "payment",
+  wallet_id: null,
+  wallet_amount: 0,
   ...overrides,
 });
 
@@ -89,6 +93,9 @@ export const refund = (overrides: Record<string, unknown> = {}) => ({
   object: "refund",
   id: "ref_1",
   charge_id: "ch_1",
+  payment_id: "pay_1",
+  target: "original",
+  wallet_id: null,
   status: "COMPLETED",
   reason: "DEFAULT",
   reason_other: null,

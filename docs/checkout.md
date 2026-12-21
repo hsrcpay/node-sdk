@@ -37,6 +37,7 @@ Send `session.token` to the payer's page.
 |---|---|
 | `checkoutSessions.retrieveByToken(token)` | `GET /v1/checkout-sessions/token/:token` |
 | `checkoutSessions.updateAmount(token, { amount })` | `PATCH /v1/checkout-sessions/token/:token/amount` |
+| `checkoutSessions.useWallet(token, { wallet_id, confirm? })` | `POST /v1/checkout-sessions/token/:token/wallet` |
 | `checkoutSessions.prepare(token, { payer? })` | `POST /v1/checkout-sessions/token/:token/prepare` |
 | `payments.confirm(paymentId, params)` | `POST /v1/payments/:id/confirm` |
 | `payments.retrieve(paymentId)` | `GET /v1/payments/:id` |
@@ -56,6 +57,7 @@ The flow:
 | `payment_method_types` | Method kinds the account takes for this currency and amount, in the order `card`, `wallet`, `bank_debit`, `bank_transfer`, `crypto`. Absent when the lookup failed. |
 | `payment_methods` | Each method once: `method_key`, `kind`, `label`, `customer_actions`, `customer_countries` (null for any country). Absent when the lookup failed. |
 | `payment` | The current payment: `id`, `status`, `next_action` (`three_ds_form`, `redirect`, `qr` or `push_transfer`, or null). Null before `prepare`. |
+| `wallets` | Attached [wallets](wallets.md) that can pay now: `id`, `name`, `currency`, `available`. Absent when they could not be read. |
 | `line_items[].catalog` | Display copy of the catalog `product` (`images`, `marketing_features` as plain strings, ...) and `price` (`type`, `interval` in upper case such as `MONTH`, `trial_period_days`, ...). Null for custom lines. |
 
 `custom_fields_schema` lists the fields to ask for (`key`, `label`, `type` `TEXT`, `NUMBER`, `DROPDOWN` or `CHECKBOX`,

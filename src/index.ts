@@ -69,4 +69,6 @@ export * from "./modules/routing-policy";
 export * from "./modules/search";
 export * from "./modules/subscriptions";
 export * from "./modules/transactions";
+export * from "./modules/wallet-gift-codes";
+export * from "./modules/wallets";
 export * from "./modules/webhooks";

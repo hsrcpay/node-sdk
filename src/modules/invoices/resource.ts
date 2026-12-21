@@ -136,12 +136,15 @@ export class InvoicesResource extends Resource {
   }
 
   /**
-   * Charges an open invoice with the customer's saved payment method. A decline is returned with `charged: false` and its `failure_code`; it is no dunning attempt. 409 `invoice_not_open`, `invoice_no_saved_payment_method` (send a payment link instead), `invoice_payment_in_progress` or `dunning_retry_running`.
+   * Charges an open invoice: from a wallet first (`wallet_id`, or the subscription's own), then from the customer's saved payment method. An invoice without a subscription can only be paid from a wallet. A decline is returned with `charged: false` and its `failure_code` (`wallet_insufficient_balance` when the wallet is short and nothing else can pay); it is no dunning attempt. 404 `wallet_not_found`, 400 `wallet_currency_mismatch`, 409 `wallet_archived`, `invoice_not_open`, `invoice_no_saved_payment_method` (send a payment link instead), `invoice_payment_in_progress` or `dunning_retry_running`.
    */
   pay(invoiceId: string, params: PayInvoiceParams = {}, options: MutationOptions = {}): APIPromise<InvoicePayResult> {
     const path = `/v1/invoices/${this.id(invoiceId, "invoiceId")}/pay`;
-    const query = this.input(PayInvoiceParamsSchema, params, "invoices.pay params");
-    return this.http.data({ method: "POST", path, query, idempotent: true, ...options }, InvoicePayResultSchema);
+    const { account_id, ...body } = this.input(PayInvoiceParamsSchema, params, "invoices.pay params");
+    return this.http.data(
+      { method: "POST", path, query: { account_id }, body, idempotent: true, ...options },
+      InvoicePayResultSchema,
+    );
   }
 
   /** What customers still owe on open invoices per currency, and the part of it whose due date has passed. */

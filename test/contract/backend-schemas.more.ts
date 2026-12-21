@@ -357,6 +357,8 @@ export const CheckoutCreateBodySchema = z.object({
   return_url: z.url().optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
   expires_at: z.string().datetime().optional(),
+  wallet_ids: z.array(z.string()).min(1).max(5).optional(),
+  top_up_wallet_id: z.string().min(1).optional(),
 });
 export const CheckoutCreateQuerySchema = z.object({ account_id: z.string().optional() });
 export const CheckoutListQuerySchema = z.object({

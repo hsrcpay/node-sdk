@@ -78,7 +78,7 @@ export const hostedCheckoutSession = (overrides: Record<string, unknown> = {}) =
         customer_countries: ["US"],
       }),
     ],
-    payment: { id: "pay_1", status: "REQUIRES_ACTION", next_action: { type: "redirect", url: "https://pay.example.com/r/1" } },
+    payment: { id: "pay_1", status: "REQUIRES_ACTION", next_action: { type: "redirect", url: "https://pay.example.com/r/1" }, wallet_id: null, wallet_amount: 0 },
     ...overrides,
   });
 

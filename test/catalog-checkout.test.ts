@@ -43,7 +43,7 @@ describe("hosted checkout fields", () => {
     expect(calls[0]).toMatchObject({ method: "GET", url: "http://api.test/v1/checkout-sessions/token/tok_abc" });
     expect(session.payment_method_types).toEqual(["card", "wallet"]);
     expect(session.payment_methods?.[1]).toMatchObject({ method_key: "wallet:cash_app_pay", customer_countries: ["US"] });
-    expect(session.payment).toEqual({ id: "pay_1", status: "REQUIRES_ACTION", next_action: { type: "redirect", url: "https://pay.example.com/r/1" } });
+    expect(session.payment).toMatchObject({ id: "pay_1", status: "REQUIRES_ACTION", next_action: { type: "redirect", url: "https://pay.example.com/r/1" } });
     expect(session.custom_fields_schema?.[0]).toMatchObject({ key: "company", type: "TEXT", required: true });
     expect(session.custom_fields_values).toEqual({ company: "Acme", newsletter: true, seats: 3 });
     expect(session.line_items?.[0]?.catalog?.price).toMatchObject({ type: "recurring", interval: "MONTH", trial_period_days: 14 });

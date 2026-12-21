@@ -123,6 +123,8 @@ export type UpdateInvoiceParams = z.input<typeof UpdateInvoiceParamsSchema>;
 
 export const PayInvoiceParamsSchema = z.strictObject({
   account_id: z.string().optional(),
+  /** Wallet to pay from first; the subscription's own when absent. The saved payment method pays the rest. */
+  wallet_id: z.string().min(1).optional(),
 });
 export type PayInvoiceParams = z.input<typeof PayInvoiceParamsSchema>;
 
