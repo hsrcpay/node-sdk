@@ -27,7 +27,10 @@ minor version, as is conventional for 0.x packages. Move to 1.0.0 deliberately w
 
 ## Requirements
 
-- Repository secret `NPM_TOKEN`: an npm automation token with publish rights to the `@hsrcpay` scope.
+- npm trusted publishing (OIDC), no npm token. Trusted publisher of `@hsrcpay/sdk` on npmjs.com: GitHub Actions,
+  organization `hsrcpay`, repository `node-sdk`, workflow `publish.yml`, environment `npm`, allowed action
+  `npm publish`. A new trusted publisher expires unless a release is published with it within 2 days.
+- GitHub environment `npm`, limited to the `main` branch.
 - The organization must allow GitHub Actions to create and approve pull requests (Organization settings, Actions,
   General). Without it the release pull request cannot be opened.
 

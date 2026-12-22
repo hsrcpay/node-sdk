@@ -34,6 +34,11 @@ jobs:
     needs: release-please
     if: needs.release-please.outputs.release_created == 'true'
     runs-on: ubuntu-latest
+    # npm trusted publisher: this file name and this environment must match the package's settings on npmjs.com.
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -41,6 +46,12 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
+      # Only for `npm publish`: the npm CLI exchanges the OIDC token (npm 11.5.1+), bun publish does not.
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+          package-manager-cache: false
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
       - run: bun test
@@ -49,9 +60,7 @@ jobs:
         # A prerelease (1.0.0-rc.1) goes under the "rc" dist-tag so `npm i @hsrcpay/sdk` never installs it.
         run: |
           if [[ "${{ needs.release-please.outputs.tag_name }}" == *-* ]]; then
-            bun publish --access public --tag rc
+            npm publish --access public --tag rc
           else
-            bun publish --access public
+            npm publish --access public
           fi
-        env:
-          NPM_CONFIG_TOKEN: ${{ secrets.NPM_TOKEN }}
