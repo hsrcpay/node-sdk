@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.2.0](https://github.com/hsrcpay/node-sdk/compare/v2.1.0...v2.2.0) (2026-12-22)
+
+
+### Features
+
+* customer wallets, partial refunds and refunds to a wallet ([#16](https://github.com/hsrcpay/node-sdk/issues/16)) ([f0dbc6b](https://github.com/hsrcpay/node-sdk/commit/f0dbc6b0f35742e6cdcafea3c593772b3fd60f1c))
+
 ## [2.1.0](https://github.com/hsrcpay/node-sdk/compare/v2.0.0...v2.1.0) (2026-12-21)
 
 
