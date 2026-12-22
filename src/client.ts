@@ -26,6 +26,8 @@ import { RoutingPolicyResource } from "./modules/routing-policy";
 import { SearchResource } from "./modules/search";
 import { SubscriptionsResource } from "./modules/subscriptions";
 import { TransactionsResource } from "./modules/transactions";
+import { WalletGiftCodesResource } from "./modules/wallet-gift-codes";
+import { WalletsResource } from "./modules/wallets";
 import { WebhooksResource } from "./modules/webhooks";
 
 export type HsrcpayClientOptions = BaseClientOptions & {
@@ -52,6 +54,8 @@ export class HsrcpayClient {
   readonly paymentProviderConfigs: PaymentProviderConfigsResource;
   // Customers and catalog
   readonly customers: CustomersResource;
+  readonly wallets: WalletsResource;
+  readonly walletGiftCodes: WalletGiftCodesResource;
   readonly products: ProductsResource;
   readonly prices: PricesResource;
   readonly checkoutSessions: CheckoutSessionsResource;
@@ -85,6 +89,8 @@ export class HsrcpayClient {
     this.paymentProviders = new PaymentProvidersResource(http);
     this.paymentProviderConfigs = new PaymentProviderConfigsResource(http);
     this.customers = new CustomersResource(http);
+    this.wallets = new WalletsResource(http);
+    this.walletGiftCodes = new WalletGiftCodesResource(http);
     this.products = new ProductsResource(http);
     this.prices = new PricesResource(http);
     this.checkoutSessions = new CheckoutSessionsResource(http);

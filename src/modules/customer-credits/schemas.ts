@@ -13,6 +13,7 @@ export const CustomerCreditTransactionReason = {
   MANUAL: "MANUAL",
   INVOICE_APPLY: "INVOICE_APPLY",
   PENDING_INVOICE_ITEMS: "PENDING_INVOICE_ITEMS",
+  WALLET_TRANSFER: "WALLET_TRANSFER",
 } as const;
 export const CustomerCreditTransactionReasonSchema = z.enum(CustomerCreditTransactionReason);
 export type CustomerCreditTransactionReason = z.infer<typeof CustomerCreditTransactionReasonSchema>;

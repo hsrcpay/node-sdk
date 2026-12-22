@@ -93,13 +93,13 @@ describe("checkout sessions", () => {
     { type: "qr", data: "000201..." },
     { type: "push_transfer", address: "0xabc", asset: "USDC", network: "base", amount: "29.00", expires_at: "2026-01-01T00:30:00.000Z", memo: "m" },
   ])("payment next action %j", (next_action) => {
-    both(CheckoutSessionFullDtoSchema, CheckoutSessionSchema, hostedCheckoutSession({ payment: { id: "pay_1", status: "REQUIRES_ACTION", next_action } }));
+    both(CheckoutSessionFullDtoSchema, CheckoutSessionSchema, hostedCheckoutSession({ payment: { id: "pay_1", status: "REQUIRES_ACTION", next_action, wallet_id: "wal_1", wallet_amount: 500 } }));
   });
 
   test.each(["CREATED", "REQUIRES_PAYMENT_METHOD", "REQUIRES_ACTION", "PROCESSING", "SUCCEEDED", "AUTHORIZED", "CANCELED", "REFUNDED", "EXPIRED"])(
     "payment status %s",
     (status) => {
-      both(CheckoutSessionFullDtoSchema, CheckoutSessionSchema, hostedCheckoutSession({ payment: { id: "pay_1", status, next_action: null } }));
+      both(CheckoutSessionFullDtoSchema, CheckoutSessionSchema, hostedCheckoutSession({ payment: { id: "pay_1", status, next_action: null, wallet_id: null, wallet_amount: 0 } }));
     },
   );
 

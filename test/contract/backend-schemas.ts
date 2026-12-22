@@ -132,6 +132,7 @@ export const PaymentCreateBodySchema = z
     customer_id: z.string().optional(),
     product_id: z.string().optional(),
     price_id: z.string().optional(),
+    top_up_wallet_id: z.string().min(1).optional(),
     metadata: z
       .record(z.string(), z.any())
       .superRefine((val, ctx) => {
@@ -189,6 +190,9 @@ export const PaymentRefundBodySchema = z
       .object({ address: z.string(), network: z.string(), asset: z.string().optional(), memo: z.string().optional() })
       .optional(),
     overpay_return: z.boolean().optional(),
+    amount: z.number().int().positive().optional(),
+    refund_to: z.enum(["original", "wallet"]).optional(),
+    wallet_id: z.string().min(1).optional(),
   })
   .default({});
 
@@ -399,6 +403,10 @@ export const PaymentDtoSchema = z.looseObject({
   preferences: z.record(z.string(), z.unknown()),
   next_action: PaymentNextActionDtoSchema.nullable(),
   routing_origin: z.enum(BACKEND_ENUMS.routingOrigin).nullable().optional(),
+  refunded_amount: z.number(),
+  purpose: z.enum(["payment", "wallet_top_up"]),
+  wallet_id: z.string().nullable(),
+  wallet_amount: z.number(),
   charges: z.array(ChargeDtoSchema).optional(),
   latest_attempt: ChargeAttemptDtoSchema.nullable().optional(),
   customer: z.record(z.string(), z.unknown()).optional(),
@@ -409,7 +417,10 @@ export const PaymentDtoSchema = z.looseObject({
 export const RefundDtoSchema = z.looseObject({
   object: z.literal("refund"),
   id: z.string(),
-  charge_id: z.string(),
+  charge_id: z.string().nullable(),
+  payment_id: z.string().nullable(),
+  target: z.enum(["original", "wallet"]),
+  wallet_id: z.string().nullable(),
   status: z.string(),
   reason: z.string(),
   reason_other: z.string().nullable(),

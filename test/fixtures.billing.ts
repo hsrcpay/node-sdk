@@ -62,6 +62,7 @@ export const subscription = (overrides: Record<string, unknown> = {}) => ({
   account_id: "acc_1",
   customer_id: "cus_1",
   payment_method_id: null,
+  wallet_id: null,
   currency: "TRY",
   status: "active",
   start_date: T,

@@ -55,6 +55,8 @@ Amounts are integers in minor units (`2500` is 25.00). Keys starting with `sk_te
 | `paymentProviders` | `list`, `retrieve` |
 | `paymentProviderConfigs` (+ `feeRules`) | `list`, `create`, `retrieve`, `update`, `delete`, `routing`; `feeRules.list`, `create`, `update`, `delete`, `options` |
 | `customers` (+ `addresses`, `pendingInvoiceItems`, `credits`, `entitlements`) | `create`, `retrieve`, `list`, `update`, `delete`; `addresses.create`, `update`, `markPrimary`, `delete`; `pendingInvoiceItems.list`, `add`, `invoice`, `void`; `credits.balance`, `transactions`, `issue`, `apply`, `adjust`; `entitlements.active`, `grants.list`, `create`, `revoke`, `creditLedger.list`, `adjust` |
+| `wallets` (+ `transactions`, `grants`, `holds`, `autoTopUp`) | `create`, `retrieve`, `list`, `update`, `freeze`, `unfreeze`, `archive`, `credit`, `debit`, `redeem`, `transferCredits`, `statement`; `transactions.list`, `reverse`; `grants.list`; `holds.create`, `retrieve`, `list`, `capture`, `release`; `autoTopUp.retrieve`, `update`, `delete` |
+| `walletGiftCodes` | `create`, `list`, `disable` |
 | `products` (+ `prices`, `features`) | `create`, `retrieve`, `list`, `update`, `updateStatus`, `delete`, `usage`; `prices.list`, `create`, `retrieve`, `update`, `updateStatus`, `delete`; `features.list`, `set`, `remove` |
 | `prices` | `list`, `retrieve` |
 | `checkoutSessions` | `create`, `retrieve`, `list`, `update`, `expire`, `search` |
@@ -73,7 +75,7 @@ Amounts are integers in minor units (`2500` is 25.00). Keys starting with `sk_te
 Incoming webhooks: `verifyWebhookSignature` and `constructWebhookEvent` check the `Hsrcpay-Signature` (or
 `X-Hsrcpay-Signature`) header, see [Webhooks](docs/webhooks.md).
 
-`HsrcpayPublicClient` (publishable key, browsers): `checkoutSessions.retrieveByToken`, `updateAmount`, `prepare` and
+`HsrcpayPublicClient` (publishable key, browsers): `checkoutSessions.retrieveByToken`, `updateAmount`, `useWallet`, `prepare` and
 `payments.retrieve`, `prepare` (registered card entry origins only), `confirm`, `continue`, `methods`, `timeline`, see
 [Publishable keys and browsers](docs/public-client.md).
 
@@ -82,7 +84,7 @@ Incoming webhooks: `verifyWebhookSignature` and `constructWebhookEvent` check th
 - [Getting started](docs/getting-started.md)
 - [Configuration](docs/configuration.md)
 - Payments: [Payments](docs/payments.md), [Transactions](docs/transactions.md), [Routing plans](docs/routing-plans.md), [Routing policy](docs/routing-policy.md), [Disputes](docs/disputes.md), [Payment methods](docs/payment-methods.md), [Payment providers](docs/payment-providers.md), [Payment provider configs](docs/payment-provider-configs.md)
-- Commerce: [Customers](docs/customers.md), [Customer credits](docs/customer-credits.md), [Products and prices](docs/catalog.md), [Hosted checkout](docs/checkout.md), [Payment links](docs/payment-links.md)
+- Commerce: [Customers](docs/customers.md), [Customer credits](docs/customer-credits.md), [Wallets](docs/wallets.md), [Products and prices](docs/catalog.md), [Hosted checkout](docs/checkout.md), [Payment links](docs/payment-links.md)
 - Billing: [Subscriptions](docs/subscriptions.md), [Invoices](docs/invoices.md), [Entitlements](docs/entitlements.md), [Meters](docs/meters.md)
 - Account: [Account, settings and billing settings](docs/account.md), [Webhooks](docs/webhooks.md), [Reports](docs/reports.md), [Search](docs/search.md)
 - [Publishable keys and browsers](docs/public-client.md)

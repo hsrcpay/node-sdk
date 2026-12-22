@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { CurrencySchema, InstantSchema, MetadataSchema, PageParamsSchema } from "../../core/schemas";
 import { ListChargesParamsOrderBySchema } from "../charges/schemas";
-import { ListPaymentsParamsOrderDirectionSchema } from "../payments/schemas";
+import { ListPaymentsParamsOrderDirectionSchema, RefundPaymentParamsRefundToSchema } from "../payments/schemas";
 
 export const RetrieveRefundParamsSchema = z.strictObject({
   /** When true, embed `payment`: the refunded payment's amount, customer, provider and payment method summary. */
@@ -46,7 +46,14 @@ export type RefundPayment = z.infer<typeof RefundPaymentSchema>;
 export const RefundSchema = z.looseObject({
   object: z.literal("refund"),
   id: z.string(),
-  charge_id: z.string(),
+  /** Refunded charge; null for the part of a payment a wallet paid. */
+  charge_id: z.string().nullable(),
+  /** Refunded payment. */
+  payment_id: z.string().nullable(),
+  /** `original`: back where the money came from. `wallet`: onto `wallet_id` as balance. */
+  target: RefundPaymentParamsRefundToSchema,
+  /** Wallet that got the money, or null. */
+  wallet_id: z.string().nullable(),
   status: z.string(),
   reason: z.string(),
   reason_other: z.string().nullable(),

@@ -128,5 +128,7 @@ export const checkoutSession = (overrides: Record<string, unknown> = {}) => ({
   created_at: "2026-01-01T00:00:00.000Z",
   updated_at: "2026-01-01T00:00:00.000Z",
   metadata: {},
+  wallet_ids: [],
+  top_up_wallet_id: null,
   ...overrides,
 });

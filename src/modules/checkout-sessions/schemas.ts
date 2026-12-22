@@ -202,6 +202,15 @@ export const CheckoutSessionCustomFieldsSchemaSchema = z.looseObject({
 });
 export type CheckoutSessionCustomFieldsSchema = z.infer<typeof CheckoutSessionCustomFieldsSchemaSchema>;
 
+export const CheckoutSessionWalletSchema = z.looseObject({
+  id: z.string(),
+  name: z.string().nullable(),
+  currency: CurrencySchema,
+  /** Minor units a payment can take from the wallet now. */
+  available: z.number(),
+});
+export type CheckoutSessionWallet = z.infer<typeof CheckoutSessionWalletSchema>;
+
 export const CheckoutSessionLineItemCatalogProductSchema = z.looseObject({
   id: z.string(),
   name: z.string(),
@@ -260,6 +269,9 @@ export const CheckoutSessionPaymentSchema = z.looseObject({
   id: z.string(),
   status: PaymentStatusSchema,
   next_action: z.discriminatedUnion("type", [PaymentNextActionThreeDsFormSchema, PaymentNextActionRedirectSchema, PaymentNextActionQrSchema, PaymentNextActionPushTransferSchema, PaymentNextActionClientConfirmSchema]).nullable(),
+  wallet_id: z.string().nullable(),
+  /** Minor units the customer's wallet pays; the rest is charged to a payment method. */
+  wallet_amount: z.number(),
 });
 export type CheckoutSessionPayment = z.infer<typeof CheckoutSessionPaymentSchema>;
 
@@ -498,6 +510,14 @@ export const CheckoutSessionSchema = z.looseObject({
   shipping_address: z.record(z.string(), z.unknown()).nullable().optional(),
   customer_id: z.string().nullable().optional(),
   payment_id: z.string().nullable().optional(),
+  /** Wallets the payer may pay with, attached by your server at create. */
+  wallet_ids: z.array(z.string()),
+  /** The wallet this session fills once it is paid; null for a normal sale. */
+  top_up_wallet_id: z.string().nullable(),
+  /**
+   * Hosted checkout reads only: the attached wallets that can pay something now. Absent when they could not be read.
+   */
+  wallets: z.array(CheckoutSessionWalletSchema).optional(),
   /** ISO-8601 encoded timestamp string. */
   expires_at: InstantSchema.nullable().optional(),
   /** ISO-8601 encoded timestamp string. */
@@ -533,6 +553,10 @@ export const CheckoutSessionSchema = z.looseObject({
    * Hosted checkout reads only: how the page looks and behaves, the account branding merged with the account's checkout configuration and this session's own fields (`collect_*`, custom fields, payment link name and logo). `payment_methods` is already filtered and ordered by it.
    */
   checkout_configuration: CheckoutSessionCheckoutConfigurationSchema.optional(),
+  /**
+   * Hosted checkout reads only: W3C trace context of the request that created the session; the hosted checkout sends it as `traceparent` on confirm. Null when none was recorded.
+   */
+  traceparent: z.string().nullable().optional(),
 });
 export type CheckoutSession = z.infer<typeof CheckoutSessionSchema>;
 
@@ -565,6 +589,12 @@ export const CreateCheckoutSessionParamsSchema = z.strictObject({
   cancel_url: z.url().optional(),
   /** Optional redirect after completion or cancel. */
   return_url: z.url().optional(),
+  /**
+   * Wallets the payer may pay with, in the session currency. Attach only wallets of the customer you signed in: whoever opens the session can spend them. They must belong to one customer, `customer_id` when it is sent (400 `wallet_customer_mismatch`). Needs the `wallet` `hold` permission.
+   */
+  wallet_ids: z.array(z.string()).min(1).max(5).optional(),
+  /** Fills this wallet with `amount` once the session is paid. Not with `line_items` or `wallet_ids`. */
+  top_up_wallet_id: z.string().min(1).optional(),
   /** Opaque key-value pairs echoed on webhooks and receipts. */
   metadata: MetadataSchema.optional(),
   /** Optional session expiry (ISO-8601). */
@@ -619,3 +649,11 @@ export const PreparedCheckoutSchema = z.looseObject({
   payment: z.unknown(),
 });
 export type PreparedCheckout = z.infer<typeof PreparedCheckoutSchema>;
+
+export const UseCheckoutWalletParamsSchema = z.strictObject({
+  /** One of the session's `wallets`; null takes the wallet off the payment. */
+  wallet_id: z.string().min(1).nullable(),
+  /** Pay now with the wallet alone. Refused when the wallet does not cover the payment. */
+  confirm: z.boolean().optional(),
+});
+export type UseCheckoutWalletParams = z.input<typeof UseCheckoutWalletParamsSchema>;

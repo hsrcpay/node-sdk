@@ -21,6 +21,8 @@ import {
   UpdateCheckoutAmountParamsSchema,
   type UpdateCheckoutSessionParams,
   UpdateCheckoutSessionParamsSchema,
+  type UseCheckoutWalletParams,
+  UseCheckoutWalletParamsSchema,
 } from "./schemas";
 
 export class CheckoutSessionsResource extends Resource {
@@ -105,5 +107,18 @@ export class PublicCheckoutSessionsResource extends Resource {
     const path = `/v1/checkout-sessions/token/${this.id(token, "token")}/prepare`;
     const body = this.input(PrepareCheckoutParamsSchema, params, "checkoutSessions.prepare params");
     return this.http.data({ method: "POST", path, body, idempotent: true, ...options }, PreparedCheckoutSchema);
+  }
+
+  /**
+   * Publishable-key + session token only, after prepare. Holds as much of the payment as the wallet has; the rest is charged at confirm. With `confirm` the wallet alone pays now.
+   */
+  useWallet(
+    token: string,
+    params: UseCheckoutWalletParams,
+    options: MutationOptions = {},
+  ): APIPromise<CheckoutSession> {
+    const path = `/v1/checkout-sessions/token/${this.id(token, "token")}/wallet`;
+    const body = this.input(UseCheckoutWalletParamsSchema, params, "checkoutSessions.useWallet params");
+    return this.http.data({ method: "POST", path, body, idempotent: true, ...options }, CheckoutSessionSchema);
   }
 }

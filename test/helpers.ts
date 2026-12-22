@@ -91,6 +91,10 @@ export const samplePayment = (overrides: Record<string, unknown> = {}) => ({
   installments: null,
   preferences: { capture: "automatic", card: { authentication: "automatic" } },
   next_action: null,
+  refunded_amount: 0,
+  purpose: "payment",
+  wallet_id: null,
+  wallet_amount: 0,
   ...overrides,
 });
 

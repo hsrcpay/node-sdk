@@ -118,6 +118,7 @@ export const SubscriptionCreateQuerySchema = accountQuery;
 export const SubscriptionCreateBodySchema = z.object({
   customer_id: z.string(),
   payment_method_id: z.string().nullable().optional(),
+  wallet_id: z.string().min(1).nullable().optional(),
   currency,
   items: z
     .array(
@@ -138,6 +139,7 @@ export const SubscriptionCreateBodySchema = z.object({
 export const SubscriptionUpdateBodySchema = z.object({
   subscription: z.object({
     payment_method_id: z.string().nullable().optional(),
+    wallet_id: z.string().min(1).nullable().optional(),
     metadata: z.record(z.string(), z.unknown()).optional(),
     collection_behavior: collectionBehavior.nullable().optional(),
     days_until_due: z.number().int().min(0).max(365).nullable().optional(),
@@ -199,6 +201,7 @@ export const SubscriptionDtoSchema = z.object({
   account_id: z.string(),
   customer_id: z.string(),
   payment_method_id: z.string().nullable().default(null),
+  wallet_id: z.string().nullable().default(null),
   currency,
   status: z.enum(BILLING_ENUMS.subscriptionStatus),
   start_date: iso,

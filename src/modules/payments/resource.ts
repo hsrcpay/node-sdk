@@ -4,6 +4,8 @@ import type { APIPromise, HttpClient, PagePromise } from "../../core/http";
 import { Resource } from "../../core/resource";
 import type { MutationOptions, RequestOptions } from "../../core/schemas";
 import {
+  type ApplyWalletPaymentParams,
+  ApplyWalletPaymentParamsSchema,
   type AvailablePaymentMethods,
   AvailablePaymentMethodsSchema,
   type ConfirmPaymentParams,
@@ -130,7 +132,7 @@ export class PaymentsResource extends Resource {
   }
 
   /**
-   * Refunds a succeeded payment in full. On a crypto payment in review (`REQUIRES_REVIEW`) it returns everything received and cancels the payment.
+   * Refunds a succeeded payment, in full or in part. The payment stays `SUCCEEDED` with a growing `refunded_amount` and becomes `REFUNDED` once nothing is left. The charge is refunded first, then the part a wallet paid. A wallet top-up leaves its wallet before the provider refunds it, so it is refused when the balance was spent. On a crypto payment in review (`REQUIRES_REVIEW`) it returns everything received and cancels the payment.
    */
   refund(paymentId: string, params: RefundPaymentParams = {}, options: MutationOptions = {}): APIPromise<Payment> {
     const path = `/v1/payments/${this.id(paymentId, "paymentId")}/refund`;
@@ -144,6 +146,21 @@ export class PaymentsResource extends Resource {
   accept(paymentId: string, options: MutationOptions = {}): APIPromise<Payment> {
     const path = `/v1/payments/${this.id(paymentId, "paymentId")}/accept`;
     return this.http.data({ method: "POST", path, idempotent: true, ...options }, PaymentSchema);
+  }
+
+  /**
+   * Holds the amount on the wallet and stores it as `wallet_amount`; confirm then charges the rest. Calling it again replaces the wallet part. Needs `payment:confirm` and `wallet:hold`. Errors: `409 payment_attempt_open`, `409 payment_does_not_take_wallet`, `400 wallet_does_not_cover_payment`, `400 wallet_currency_mismatch`, `400 wallet_needs_automatic_capture`, `404 wallet_not_found`.
+   */
+  applyWallet(paymentId: string, params: ApplyWalletPaymentParams, options: MutationOptions = {}): APIPromise<Payment> {
+    const path = `/v1/payments/${this.id(paymentId, "paymentId")}/wallet`;
+    const body = this.input(ApplyWalletPaymentParamsSchema, params, "payments.applyWallet params");
+    return this.http.data({ method: "POST", path, body, idempotent: true, ...options }, PaymentSchema);
+  }
+
+  /** Frees the held amount; the whole payment is left to charge. No change when the payment has no wallet part. */
+  removeWallet(paymentId: string, options: RequestOptions = {}): APIPromise<Payment> {
+    const path = `/v1/payments/${this.id(paymentId, "paymentId")}/wallet`;
+    return this.http.data({ method: "DELETE", path, ...options }, PaymentSchema);
   }
 
   /**

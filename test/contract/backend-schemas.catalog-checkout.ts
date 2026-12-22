@@ -132,6 +132,8 @@ export const CheckoutSessionPaymentDtoSchema = z.object({
   id: z.string(),
   status: z.enum(CC_ENUMS.paymentStatus),
   next_action: PaymentNextActionPublicDtoSchema.nullable(),
+  wallet_id: z.string().nullable(),
+  wallet_amount: z.number(),
 });
 
 export const CheckoutSessionFullDtoSchema = z.looseObject({
@@ -175,6 +177,11 @@ export const CheckoutSessionFullDtoSchema = z.looseObject({
   created_at: z.string(),
   updated_at: z.string(),
   metadata: z.record(z.string(), z.unknown()),
+  wallet_ids: z.array(z.string()),
+  top_up_wallet_id: z.string().nullable(),
+  wallets: z
+    .array(z.object({ id: z.string(), name: z.string().nullable(), currency, available: z.number() }))
+    .optional(),
   line_items: z.array(CheckoutSessionLineItemDtoSchema).optional(),
   sandbox_mode: z.boolean().optional(),
   payment_method_types: z.array(z.string()).optional(),
