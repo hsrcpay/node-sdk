@@ -24,10 +24,11 @@ const checkout = await hsrcpay.paymentLinks.open(link.id);
 // Send the payer to checkout.redirect_url
 ```
 
-- Amounts are integers in minor units (`2900` is 29.00), sent as decimal strings: the API reads them that way. The
-  contract leaves the request amount fields untyped, so the SDK passes them through unchanged. Replies carry numbers.
+- Amounts are integers in minor units (`"2900"` is 29.00), sent as strings of digits. The SDK refuses numbers. Replies
+  carry numbers.
 - `amount_mode`: `FIXED` needs `fixed_amount`. `CUSTOMER_INPUT` needs `customer_input_min` or `customer_input_max` and
-  rejects `fixed_amount`. `LINE_ITEMS` takes no amount fields.
+  rejects `fixed_amount`. `LINE_ITEMS` takes no amount fields. In `update`, `null` removes `customer_input_min` or
+  `customer_input_max`; one of them has to stay.
 - `after_completion_type`: `REDIRECT` needs `after_completion_url`; `MESSAGE` needs `after_completion_message`.
 - `update` needs at least one field. `status` accepts `ACTIVE`, `INACTIVE` or `ARCHIVED`. `EXPIRED` is set by the platform.
 - `open` creates a checkout session and returns `redirect_url`. It needs an `ACTIVE`, unexpired link in `FIXED` or

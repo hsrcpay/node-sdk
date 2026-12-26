@@ -2,7 +2,9 @@
 import { describe, expect, test } from "bun:test";
 import {
   AccountActivityEventSchema,
+  AccountRequirementSchema,
   AccountSchema,
+  AccountUpdateResultSchema,
   CreatePaymentParamsPreferencesMethodKind,
   CreatePaymentProviderConfigFeeRuleParamsSchema,
   ExportReportParamsType,
@@ -23,7 +25,18 @@ import {
   WebhookSchema,
   WebhookSecretSchema,
 } from "../../src";
-import { account, activityEvent, paymentsSummary, reportExport, webhook, webhookAttempt, webhookDelivery, webhookSecret } from "../fixtures.account";
+import {
+  account,
+  accountRequirement,
+  accountUpdateResult,
+  activityEvent,
+  paymentsSummary,
+  reportExport,
+  webhook,
+  webhookAttempt,
+  webhookDelivery,
+  webhookSecret,
+} from "../fixtures.account";
 import {
   browserPaymentProvider,
   configRouting,
@@ -36,7 +49,9 @@ import {
 import { mockFetch, ok, page, queryOf } from "../helpers";
 import {
   ACCOUNT_INFRA_ENUMS,
+  AccountDetailDtoSchema,
   AccountPublicDtoSchema,
+  AccountRequirementViewSchema,
   AccountUpdateBodySchema,
   ActivityListQuerySchema,
   AuditEventDtoSchema,
@@ -134,7 +149,19 @@ describe("response fixtures agree on both sides", () => {
     ],
     ["payments summary", PaymentsSummaryDtoSchema, PaymentsSummarySchema, paymentsSummary()],
     ["report export", ReportExportDtoSchema, ReportExportSchema, reportExport()],
-    ["account", AccountPublicDtoSchema, AccountSchema, account()],
+    ["account", AccountDetailDtoSchema, AccountSchema, account()],
+    [
+      "account with a requirement and a partner suspension",
+      AccountDetailDtoSchema,
+      AccountSchema,
+      account({
+        requirements_status: "restricted",
+        requirements: [accountRequirement()],
+        partner_suspension: { partner_id: "ptr_1", level: "workspace", reason: "Unpaid plan", at: "2026-01-01T00:00:00.000Z" },
+      }),
+    ],
+    ["updated account", AccountPublicDtoSchema, AccountUpdateResultSchema, accountUpdateResult()],
+    ["account requirement", AccountRequirementViewSchema, AccountRequirementSchema, accountRequirement()],
     ["activity event", AuditEventDtoSchema, AccountActivityEventSchema, activityEvent()],
   ] as const)("%s", (_name, backend, sdk, sample) => {
     expect(accepts(backend, sample)).toBe(true);

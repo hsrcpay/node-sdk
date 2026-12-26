@@ -8,6 +8,10 @@ import {
   ApplyWalletPaymentParamsSchema,
   type AvailablePaymentMethods,
   AvailablePaymentMethodsSchema,
+  type CardLookup,
+  type CardLookupParams,
+  CardLookupParamsSchema,
+  CardLookupSchema,
   type ConfirmPaymentParams,
   ConfirmPaymentParamsSchema,
   type ContinuePaymentParams,
@@ -182,6 +186,18 @@ export class PaymentsResource extends Resource {
     const path = `/v1/payments/${this.id(paymentId, "paymentId")}/timeline`;
     const query = this.input(TimelinePaymentParamsSchema, params, "payments.timeline params");
     return this.http.data({ method: "GET", path, query, ...options }, PaymentTimelineSchema);
+  }
+
+  /**
+   * Card facts of a BIN (brand, network, funding, issuer, domestic or international) and the installment counts a route can pay with it for an amount, before the card is entered in full. Nothing is stored and no card data is sent. A hint only: prepare and confirm decide again on the full card, so an installment count missing there is refused.
+   */
+  lookupCard(params: CardLookupParams, options: MutationOptions = {}): APIPromise<CardLookup> {
+    const path = "/v1/payments/card_lookup";
+    const { account_id, ...body } = this.input(CardLookupParamsSchema, params, "payments.lookupCard params");
+    return this.http.data(
+      { method: "POST", path, query: { account_id }, body, idempotent: true, ...options },
+      CardLookupSchema,
+    );
   }
 }
 

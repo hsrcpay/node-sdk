@@ -23,8 +23,8 @@ const [usd] = await hsrcpay.customers.credits.balance("cus_1", { currency: "USD"
 ```
 
 - There is no `account_id`: the customer id identifies the account.
-- Amounts are integers in minor units of the currency (for example cents), sent as a number or an integer string. Balances
-  and transactions come back as integer strings.
+- Amounts you send are integers in minor units of the currency (for example cents); the SDK refuses text. Balances and
+  transactions come back as integer strings.
 - `issue` grants credit and needs a positive `amount`. `reason` is `PRORATION_DOWNGRADE`, `PRORATION_CANCELLATION`,
   `MANUAL` or `INVOICE_APPLY`. `subscription_change_id` links the credit to a subscription change.
 - `apply` takes available credit to a draft invoice (`invoice_id`). `max_amount`, when given, must be positive and caps

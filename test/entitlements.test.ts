@@ -423,18 +423,18 @@ describe("customer credits", () => {
 
   test("apply posts the invoice and the cap", async () => {
     const { http, calls } = setup(ok(customerCreditTransaction({ type: "APPLY", amount: "-200", invoice_id: "inv_1" })));
-    const tx = await new CustomerCreditsResource(http).apply("cus_1", { invoice_id: "inv_1", max_amount: "200" });
+    const tx = await new CustomerCreditsResource(http).apply("cus_1", { invoice_id: "inv_1", max_amount: 200 });
     expect(tx.type).toBe("APPLY");
     expect(calls[0]).toMatchObject({ method: "POST", url: "http://api.test/v1/customers/cus_1/credits/apply" });
-    expect(calls[0]?.body).toEqual({ invoice_id: "inv_1", max_amount: "200" });
+    expect(calls[0]?.body).toEqual({ invoice_id: "inv_1", max_amount: 200 });
   });
 
   test("adjust posts a signed non-zero amount", async () => {
     const { http, calls } = setup(ok(customerCreditTransaction({ type: "ADJUST", amount: "-100", reason: "MANUAL" })));
-    const tx = await new CustomerCreditsResource(http).adjust("cus_1", { currency: "USD", amount: "-100" });
+    const tx = await new CustomerCreditsResource(http).adjust("cus_1", { currency: "USD", amount: -100 });
     expect(tx.type).toBe("ADJUST");
     expect(calls[0]).toMatchObject({ method: "POST", url: "http://api.test/v1/customers/cus_1/credits/adjust" });
-    expect(calls[0]?.body).toEqual({ currency: "USD", amount: "-100" });
+    expect(calls[0]?.body).toEqual({ currency: "USD", amount: -100 });
   });
 
   test("adjust rejects an unknown reason", () => {

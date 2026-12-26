@@ -12,9 +12,17 @@ import {
   AccountActivityPageSchema,
   type AccountAuditLog,
   AccountAuditLogSchema,
+  type AccountRequirement,
+  type AccountRequirementListResult,
+  AccountRequirementListResultSchema,
+  type AccountRequirementRetrieveResult,
+  AccountRequirementRetrieveResultSchema,
+  AccountRequirementSchema,
   AccountSchema,
   type AccountSettings,
   AccountSettingsSchema,
+  type AccountUpdateResult,
+  AccountUpdateResultSchema,
   type Branding,
   BrandingSchema,
   type CheckoutConfiguration,
@@ -137,11 +145,38 @@ export class CheckoutConfigurationsResource extends Resource {
   }
 }
 
+export class AccountRequirementsResource extends Resource {
+  /** What HSRCPay asked of the account, closed requirements included, newest first. */
+  list(accountId: string, options: RequestOptions = {}): APIPromise<AccountRequirementListResult[]> {
+    const path = `/v1/accounts/${this.id(accountId, "accountId")}/requirements`;
+    return this.http.data({ method: "GET", path, ...options }, z.array(AccountRequirementListResultSchema));
+  }
+
+  /** One requirement with the names of the documents already uploaded for it. */
+  retrieve(
+    accountId: string,
+    requirementId: string,
+    options: RequestOptions = {},
+  ): APIPromise<AccountRequirementRetrieveResult> {
+    const path = `/v1/accounts/${this.id(accountId, "accountId")}/requirements/${this.id(requirementId, "requirementId")}`;
+    return this.http.data({ method: "GET", path, ...options }, AccountRequirementRetrieveResultSchema);
+  }
+
+  /**
+   * Sends the uploaded documents for review (`pending_review`). Effects do not change: what has a date still starts on it until HSRCPay accepts the requirement.
+   */
+  submit(accountId: string, requirementId: string, options: MutationOptions = {}): APIPromise<AccountRequirement> {
+    const path = `/v1/accounts/${this.id(accountId, "accountId")}/requirements/${this.id(requirementId, "requirementId")}/submit`;
+    return this.http.data({ method: "POST", path, idempotent: true, ...options }, AccountRequirementSchema);
+  }
+}
+
 export class AccountResource extends Resource {
   readonly settings: AccountSettingsResource;
   readonly activity: AccountActivityResource;
   readonly branding: AccountBrandingResource;
   readonly checkoutConfiguration: CheckoutConfigurationsResource;
+  readonly requirements: AccountRequirementsResource;
 
   constructor(http: HttpClient) {
     super(http);
@@ -149,6 +184,7 @@ export class AccountResource extends Resource {
     this.activity = new AccountActivityResource(http);
     this.branding = new AccountBrandingResource(http);
     this.checkoutConfiguration = new CheckoutConfigurationsResource(http);
+    this.requirements = new AccountRequirementsResource(http);
   }
 
   /** Get account */
@@ -158,10 +194,14 @@ export class AccountResource extends Resource {
   }
 
   /** Update account */
-  update(accountId: string, params: UpdateAccountParams = {}, options: MutationOptions = {}): APIPromise<Account> {
+  update(
+    accountId: string,
+    params: UpdateAccountParams = {},
+    options: MutationOptions = {},
+  ): APIPromise<AccountUpdateResult> {
     const path = `/v1/accounts/${this.id(accountId, "accountId")}`;
     const body = this.input(UpdateAccountParamsSchema, params, "account.update params");
-    return this.http.data({ method: "PUT", path, body, ...options }, AccountSchema);
+    return this.http.data({ method: "PUT", path, body, ...options }, AccountUpdateResultSchema);
   }
 
   /** Delete account */

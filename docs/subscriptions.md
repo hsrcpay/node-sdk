@@ -35,7 +35,8 @@ subscription; it ends at the end of the period.
 
 The API sets no metadata key limit here; the SDK checks at most 100 keys, as for all metadata.
 
-`billing_cycle_anchor` is sent as an ISO 8601 string; the contract leaves it untyped, so the SDK passes it through.
+`billing_cycle_anchor` is ISO 8601 text with `Z` or a UTC offset: in the future, at most one billing interval from now, and
+not together with a trial. The first, shorter period is billed pro rata.
 
 ## Changes
 

@@ -79,6 +79,14 @@ describe("customers.retrieve, list, update, delete", () => {
     expect(queryOf(calls[0]!.url)).toEqual({ external_reference: "crm-7", page: "2", limit: "5", account_id: "acc_1" });
   });
 
+  test("list sends false filters and a false include_stats", async () => {
+    const { client, calls } = setup(page([customer()]));
+    await client.customers.list({ guest: "false", has_active_subscription: "true", include_stats: false });
+    expect(queryOf(calls[0]!.url)).toEqual({ guest: "false", has_active_subscription: "true", include_stats: "false" });
+    invalid(() => client.customers.list({ guest: false } as never), "guest");
+    invalid(() => client.customers.list({ include_stats: "true" } as never), "include_stats");
+  });
+
   test("update is a PATCH of the profile", async () => {
     const { client, calls } = setup(ok(customer({ name: "Grace" })));
     const result = await client.customers.update("cus_1", { name: "Grace", metadata: { vip: true } });
@@ -92,12 +100,19 @@ describe("customers.retrieve, list, update, delete", () => {
     invalid(() => client.customers.update("cus_1", { email: "x" }), "email");
   });
 
-  test("update sends the flat address fields of the contract", async () => {
+  test.each([["address", "Main St 1"], ["city", "Istanbul"], ["state", "TR-34"], ["zip", "34000"]])("update refuses the address field %s", (field, value) => {
     const { client, calls } = setup(ok(customer()));
-    const patch = { address: "Main St 1", city: "Istanbul", state: "TR-34", zip: "34000", country: "TR" };
-    await client.customers.update("cus_1", patch);
+    invalid(() => client.customers.update("cus_1", { country: "TR", [field]: value } as never), field);
+    expect(calls).toHaveLength(0);
+  });
+
+  test("update sends null to clear name, phone and country, but not email", async () => {
+    const { client, calls } = setup(ok(customer({ name: null })));
+    await client.customers.update("cus_1", { name: null, phone: null, country: null });
     expect(calls[0]?.method).toBe("PATCH");
-    expect(calls[0]?.body).toEqual(patch);
+    expect(calls[0]?.body).toEqual({ name: null, phone: null, country: null });
+    invalid(() => client.customers.update("cus_1", { email: null } as never), "email");
+    expect(calls).toHaveLength(1);
   });
 
   test("update rejects fields that are not part of the contract", () => {
@@ -281,11 +296,11 @@ describe("paymentMethods.create", () => {
 
 describe("customers.credits amounts", () => {
   test.each([
-    ["issue", { currency: "USD", amount: "007", reason: "MANUAL" }],
+    ["issue", { currency: "USD", amount: 7, reason: "MANUAL" }],
     ["issue", { currency: "USD", amount: 1, reason: "MANUAL" }],
     ["apply", { invoice_id: "inv_1", max_amount: 1 }],
-    ["apply", { invoice_id: "inv_1", max_amount: "12345678901234567890" }],
-    ["adjust", { currency: "USD", amount: "-1" }],
+    ["apply", { invoice_id: "inv_1", max_amount: Number.MAX_SAFE_INTEGER }],
+    ["adjust", { currency: "USD", amount: -1 }],
     ["adjust", { currency: "USD", amount: 5 }],
   ] as const)("%s accepts %j", async (method, params) => {
     const { client, calls } = setup(ok({}));
@@ -293,11 +308,11 @@ describe("customers.credits amounts", () => {
     expect(calls[0]?.body).toEqual(params);
   });
 
-  test("amounts are sent as given; the API checks their sign and scale", async () => {
+  test("integer amounts are sent as given; the API checks their sign", async () => {
     const { client, calls } = setup(fail(400, "amount must be a positive integer", {}, { code: "validation_failed", param: "amount" }));
-    const error = (await client.customers.credits.issue("cus_1", { currency: "USD", amount: "0", reason: "MANUAL" }).catch((e: unknown) => e)) as HsrcpayApiError;
+    const error = (await client.customers.credits.issue("cus_1", { currency: "USD", amount: 0, reason: "MANUAL" }).catch((e: unknown) => e)) as HsrcpayApiError;
     expect(error.param).toBe("amount");
-    expect(calls[0]?.body).toEqual({ currency: "USD", amount: "0", reason: "MANUAL" });
+    expect(calls[0]?.body).toEqual({ currency: "USD", amount: 0, reason: "MANUAL" });
   });
 
   test.each([
@@ -307,6 +322,10 @@ describe("customers.credits amounts", () => {
     ["apply", { max_amount: 1 }],
     ["adjust", { currency: "USD", amount: 1, reason: "GIFT" }],
     ["adjust", { amount: 1 }],
+    ["issue", { currency: "USD", amount: "007", reason: "MANUAL" }],
+    ["issue", { currency: "USD", amount: 1.5, reason: "MANUAL" }],
+    ["apply", { invoice_id: "inv_1", max_amount: "12345678901234567890" }],
+    ["adjust", { currency: "USD", amount: "-1" }],
   ] as const)("%s rejects %j", (method, params) => {
     const { client, calls } = setup(ok({}));
     invalid(

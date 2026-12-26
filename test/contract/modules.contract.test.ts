@@ -165,6 +165,7 @@ describe("customer requests", () => {
     [{}],
     [{ name: "G", email: "g@b.co", phone: "1", country: "TR", metadata: { a: { b: 1 } } }],
     [{ name: "G" }],
+    [{ name: null, phone: null, country: null }],
   ])("update %j", async (params) => {
     const { client, calls } = secret(ok(customer()));
     await client.customers.update("cus_1", params);

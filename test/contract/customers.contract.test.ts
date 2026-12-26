@@ -173,7 +173,7 @@ describe("customer credit requests", () => {
 
   test("issue, apply, adjust", async () => {
     const { client, calls } = secret(ok(customerCreditTransaction()));
-    await client.customers.credits.issue("cus_1", { currency: "TRY", amount: "500", reason: "PRORATION_DOWNGRADE", subscription_change_id: null, metadata: { a: 1 } });
+    await client.customers.credits.issue("cus_1", { currency: "TRY", amount: 500, reason: "PRORATION_DOWNGRADE", subscription_change_id: null, metadata: { a: 1 } });
     await client.customers.credits.apply("cus_1", { invoice_id: "inv_1", max_amount: 100 });
     await client.customers.credits.adjust("cus_1", { currency: "EUR", amount: -5, reason: "MANUAL" });
     expect(CustomerCreditIssueBodySchema.safeParse(calls[0]!.body).success).toBe(true);

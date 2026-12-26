@@ -45,7 +45,7 @@ Amounts are integers in minor units (`2500` is 25.00). Keys starting with `sk_te
 
 | Resource | Methods |
 |---|---|
-| `payments` | `create`, `retrieve`, `list`, `confirm`, `capture`, `cancel`, `refund`, `accept`, `methods`, `timeline` |
+| `payments` | `create`, `retrieve`, `list`, `confirm`, `capture`, `cancel`, `refund`, `accept`, `methods`, `timeline`, `lookupCard` |
 | `charges`, `refunds` | `retrieve`, `list` |
 | `transactions` | `retrieve` |
 | `routingPlans` | `list`, `retrieve` |
@@ -67,7 +67,7 @@ Amounts are integers in minor units (`2500` is 25.00). Keys starting with `sk_te
 | `features` | `create`, `list`, `retrieve`, `update`, `archive` |
 | `entitlements` | `check` |
 | `meters`, `meterEvents` | `create`, `list`, `retrieve`, `update`, `deactivate`, `reactivate`, `eventSummaries`; `meterEvents.ingest` |
-| `account` (+ `settings`, `activity`) | `retrieve`, `update`, `delete`; `settings.retrieve`, `update`, `audit`; `activity.list`, `retrieve` |
+| `account` (+ `settings`, `activity`, `requirements`) | `retrieve`, `update`, `delete`; `settings.retrieve`, `update`, `audit`; `activity.list`, `retrieve`; `requirements.list`, `retrieve`, `submit` |
 | `webhooks` (+ `deliveries`) | `list`, `create`, `retrieve`, `update`, `delete`, `secret`; `deliveries.list`, `retrieve`, `retryFailed` |
 | `reports` | `paymentsSummary`, `export`, `today` |
 | `search` | `query` |

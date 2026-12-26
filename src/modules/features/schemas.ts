@@ -24,7 +24,7 @@ export type ListFeaturesParams = z.input<typeof ListFeaturesParamsSchema>;
 
 export const CreateFeatureParamsSchema = z.strictObject({
   account_id: z.string().optional(),
-  lookup_key: z.string().min(1).max(128),
+  lookup_key: z.string().min(1).max(128).regex(new RegExp("^[a-z0-9][a-z0-9_.-]*$")),
   name: z.string().min(1),
   description: z.string().nullable().optional(),
   type: ResolvedEntitlementFeatureTypeSchema,

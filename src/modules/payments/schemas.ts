@@ -218,7 +218,7 @@ export const RetrievePaymentParamsSchema = z.strictObject({
   account_id: z.string().optional(),
   /** When true, embed `charges` on each payment. */
   include_charges: z.boolean().optional(),
-  /** When true, embed `routing_plans` (core shape) on each payment. */
+  /** When true, embed `routing_plans` on each payment. */
   include_routing_plans: z.boolean().optional(),
   /** When true, embed timeline `events` for each payment. */
   include_events: z.boolean().optional(),
@@ -537,7 +537,7 @@ export const ListPaymentsParamsSchema = PageParamsSchema.extend({
   order_direction: ListPaymentsParamsOrderDirectionSchema.optional(),
   /** When true, embed `charges` on each payment. */
   include_charges: z.boolean().optional(),
-  /** When true, embed `routing_plans` (core shape) on each payment. */
+  /** When true, embed `routing_plans` on each payment. */
   include_routing_plans: z.boolean().optional(),
   /** When true, embed timeline `events` for each payment. */
   include_events: z.boolean().optional(),
@@ -606,9 +606,9 @@ export type CreatePaymentParams = z.input<typeof CreatePaymentParamsSchema>;
 export const ConfirmPaymentParamsPaymentMethod1Data1Schema = z.strictObject({
   name: z.string(),
   pan: z.string(),
-  month: z.string(),
-  year: z.string(),
-  cvv: z.string().optional(),
+  month: z.string().regex(new RegExp("^(0?[1-9]|1[0-2])$")),
+  year: z.string().regex(new RegExp("^(\\d{2}|\\d{4})$")),
+  cvv: z.string().regex(new RegExp("^(\\d{3,4})?$")).optional(),
 });
 export type ConfirmPaymentParamsPaymentMethod1Data1 = z.input<typeof ConfirmPaymentParamsPaymentMethod1Data1Schema>;
 
@@ -654,13 +654,18 @@ export const ConfirmPaymentParamsPaymentMethod3Schema = z.strictObject({
 });
 export type ConfirmPaymentParamsPaymentMethod3 = z.input<typeof ConfirmPaymentParamsPaymentMethod3Schema>;
 
+export const ConfirmPaymentParamsPreferencesCardSchema = z.strictObject({
+  authentication: CreatePaymentParamsPreferencesCardAuthenticationSchema,
+});
+export type ConfirmPaymentParamsPreferencesCard = z.input<typeof ConfirmPaymentParamsPreferencesCardSchema>;
+
 /**
  * Optional override of the payment's preferences for this confirm (card authentication, capture, pinned `configIds`). Fields left out keep the payment's value.
  */
 export const ConfirmPaymentParamsPreferencesSchema = z.strictObject({
   methodKinds: z.array(CreatePaymentParamsPreferencesMethodKindSchema).min(1).optional(),
   capture: CreatePaymentParamsPreferencesCaptureSchema.optional(),
-  card: CreatePaymentParamsPreferencesCardSchema.optional(),
+  card: ConfirmPaymentParamsPreferencesCardSchema.optional(),
   reuse: CreatePaymentParamsPreferencesReuseSchema.optional(),
   channel: CreatePaymentParamsPreferencesChannelSchema.optional(),
   configIds: z.array(z.string()).min(1).optional(),
@@ -943,3 +948,52 @@ export const PaymentTimelineSchema = z.looseObject({
   has_more: z.boolean(),
 });
 export type PaymentTimeline = z.infer<typeof PaymentTimelineSchema>;
+
+export const CardLookupParamsSchema = z.strictObject({
+  /** Account of a dashboard user; API keys carry their own. */
+  account_id: z.string().optional(),
+  /** The first 6 to 8 digits of the card number. Never send more: the full number goes to prepare or confirm. */
+  bin: z.string().regex(new RegExp("^\\d{6,8}$")),
+  /** The payment the card is for: its amount, currency, preferences and metadata are used. */
+  payment_id: z.string().optional(),
+  /** Without `payment_id`: the amount in minor units the options are for. */
+  amount: z.number().int().positive().optional(),
+  /** Without `payment_id`: ISO 4217 currency of `amount`. */
+  currency: z.string().min(3).max(3).optional(),
+  /**
+   * Drivers the browser can run (`stripe`, `razorpay`, `felix`). Absent on confirm: the ones listed at prepare. Absent on continue: the plan as built; `[]` (a reload left the card fields empty) skips the remaining browser steps.
+   */
+  drivers: z.array(BrowserDriverSchema).max(8).optional(),
+});
+export type CardLookupParams = z.input<typeof CardLookupParamsSchema>;
+
+/** What the BIN data knows about the card. */
+export const CardLookupCardSchema = z.looseObject({
+  brand: z.string().nullable(),
+  /** Card network the route would process the card on. */
+  network: z.string().nullable(),
+  /** `credit`, `debit` or `prepaid` (`credit` when the BIN data does not say). */
+  funding: z.string(),
+  /** Issuer country against the account country; null when the issuer country is unknown. */
+  origin: PaymentProviderConfigFeeRuleCardOriginSchema.nullable(),
+  issuer: z.string().nullable(),
+  issuer_country: z.string().nullable(),
+});
+export type CardLookupCard = z.infer<typeof CardLookupCardSchema>;
+
+export const CardLookupSchema = z.looseObject({
+  object: z.literal("card_lookup"),
+  /** The first 6 digits of the BIN looked up. */
+  bin: z.string(),
+  /** What the BIN data knows about the card. */
+  card: CardLookupCardSchema,
+  options: PaymentPreparationOptionsSchema,
+  /** Whether any route can pay this card for the amount. */
+  payable: z.boolean(),
+  /** Amount (minor units) the options were computed for. */
+  amount: z.number(),
+  currency: z.string(),
+  /** The payment the lookup was made for, when one was sent. */
+  payment_id: z.string().nullable(),
+});
+export type CardLookup = z.infer<typeof CardLookupSchema>;

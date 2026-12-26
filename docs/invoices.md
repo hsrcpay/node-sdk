@@ -44,5 +44,6 @@ platform-generated ones with 400 `system_line_type_not_allowed`. A line change o
   `quantity_decimal` is the exact value as text.
 - The API sets no metadata key limit here; the SDK checks at most 100 keys, as for all metadata.
 
-The fields the API types as dates or big integers (`due_at`, line `period_*`, `quantity_decimal`, `usage_*`) are sent as
-ISO 8601 or decimal strings. The contract leaves the line ones untyped, so the SDK passes them through unchecked.
+Send `due_at`, `period_start` and `period_end` as ISO 8601 text with `Z` or a UTC offset, for example
+`2026-02-01T00:00:00Z`. Do not send `quantity_decimal`, `usage_quantity`, `usage_period_start` or `usage_period_end`: the
+API sets them and refuses any value but `null`.

@@ -34,6 +34,21 @@ export const AccountCountry = { US: "US", TR: "TR" } as const;
 export const AccountCountrySchema = z.enum(AccountCountry);
 export type AccountCountry = z.infer<typeof AccountCountrySchema>;
 
+/**
+ * `restricted`: a requirement stops something of the whole account now. `attention_required`: at least one requirement is not closed. `clear`: none.
+ */
+export const AccountRequirementsStatus = {
+  CLEAR: "clear",
+  ATTENTION_REQUIRED: "attention_required",
+  RESTRICTED: "restricted",
+} as const;
+export const AccountRequirementsStatusSchema = z.enum(AccountRequirementsStatus);
+export type AccountRequirementsStatus = z.infer<typeof AccountRequirementsStatusSchema>;
+
+export const AccountPartnerSuspensionLevel = { WORKSPACE: "workspace", ACCOUNT: "account" } as const;
+export const AccountPartnerSuspensionLevelSchema = z.enum(AccountPartnerSuspensionLevel);
+export type AccountPartnerSuspensionLevel = z.infer<typeof AccountPartnerSuspensionLevelSchema>;
+
 export const UpdateAccountParamsTimezone = {
   EUROPE_ISTANBUL: "Europe/Istanbul",
   EUROPE_LONDON: "Europe/London",
@@ -91,6 +106,53 @@ export const ListAccountActivityParamsActorType = {
 export const ListAccountActivityParamsActorTypeSchema = z.enum(ListAccountActivityParamsActorType);
 export type ListAccountActivityParamsActorType = z.infer<typeof ListAccountActivityParamsActorTypeSchema>;
 
+export const AccountRequirementSubjectSchema = z.looseObject({
+  type: z.string(),
+  id: z.string(),
+});
+export type AccountRequirementSubject = z.infer<typeof AccountRequirementSubjectSchema>;
+
+export const AccountRequirementEffectSchema = z.looseObject({
+  id: z.string(),
+  stop: z.string(),
+  when: z.record(z.string(), z.string()).nullable(),
+  from: z.unknown(),
+  in_force: z.boolean(),
+});
+export type AccountRequirementEffect = z.infer<typeof AccountRequirementEffectSchema>;
+
+export const AccountRequirementSchema = z.looseObject({
+  object: z.literal("account_requirement"),
+  id: z.string(),
+  account_id: z.string(),
+  kind: z.string(),
+  kyc: z.boolean(),
+  subject: AccountRequirementSubjectSchema,
+  asks: z.array(z.string()),
+  effects: z.array(AccountRequirementEffectSchema),
+  notice: z.boolean(),
+  note: z.string().nullable(),
+  status: z.string(),
+  decision_note: z.string().nullable(),
+  next_effect_at: InstantSchema.nullable(),
+  submitted_at: InstantSchema.nullable(),
+  decided_at: InstantSchema.nullable(),
+  created_at: InstantSchema,
+  updated_at: InstantSchema,
+});
+export type AccountRequirement = z.infer<typeof AccountRequirementSchema>;
+
+/**
+ * The partner of the account stopped new payments: of this account, or of its whole workspace. Renewals wait; refunds and payments already running go on. Only the partner or HSRCPay lifts it.
+ */
+export const AccountPartnerSuspensionSchema = z.looseObject({
+  partner_id: z.string(),
+  level: AccountPartnerSuspensionLevelSchema,
+  reason: z.string(),
+  at: z.string(),
+});
+export type AccountPartnerSuspension = z.infer<typeof AccountPartnerSuspensionSchema>;
+
 export const AccountSchema = z.looseObject({
   id: z.string(),
   workspace_id: z.string().nullable(),
@@ -104,6 +166,16 @@ export const AccountSchema = z.looseObject({
   created_at: InstantSchema,
   updated_at: InstantSchema,
   object: z.literal("account"),
+  /**
+   * `restricted`: a requirement stops something of the whole account now. `attention_required`: at least one requirement is not closed. `clear`: none.
+   */
+  requirements_status: AccountRequirementsStatusSchema,
+  /** Requirements that are not accepted or canceled, oldest first. */
+  requirements: z.array(AccountRequirementSchema),
+  /**
+   * The partner of the account stopped new payments: of this account, or of its whole workspace. Renewals wait; refunds and payments already running go on. Only the partner or HSRCPay lifts it.
+   */
+  partner_suspension: AccountPartnerSuspensionSchema.nullable(),
 });
 export type Account = z.infer<typeof AccountSchema>;
 
@@ -114,6 +186,22 @@ export const UpdateAccountParamsSchema = z.strictObject({
   metadata: MetadataSchema.optional(),
 });
 export type UpdateAccountParams = z.input<typeof UpdateAccountParamsSchema>;
+
+export const AccountUpdateResultSchema = z.looseObject({
+  id: z.string(),
+  workspace_id: z.string().nullable(),
+  name: z.string(),
+  country: AccountCountrySchema,
+  timezone: z.string(),
+  prod_account_id: z.string().nullable(),
+  deleted: z.boolean(),
+  metadata: MetadataSchema,
+  platform_billing_currency: z.string(),
+  created_at: InstantSchema,
+  updated_at: InstantSchema,
+  object: z.literal("account"),
+});
+export type AccountUpdateResult = z.infer<typeof AccountUpdateResultSchema>;
 
 export const AccountSettingsSettingsSchemaSchema = z.looseObject({
   min: z.number().optional(),
@@ -199,9 +287,9 @@ export const ListAccountActivityParamsSchema = z.strictObject({
   action: z.string().min(1).optional(),
   resource_type: z.string().min(1).optional(),
   resource_id: z.string().min(1).optional(),
-  from: z.string().optional(),
-  to: z.string().optional(),
-  starting_after: z.string().optional(),
+  from: z.string().regex(new RegExp("^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$")).optional(),
+  to: z.string().regex(new RegExp("^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$")).optional(),
+  starting_after: z.string().regex(new RegExp("^\\d+$")).optional(),
   limit: z.number().int().min(1).max(100).optional(),
   actor_type: z.array(ListAccountActivityParamsActorTypeSchema).min(1).max(9).optional(),
   actor_id: z.string().min(1).max(200).optional(),
@@ -348,10 +436,10 @@ export const CheckoutConfigurationPatchParamsBrandSchema = z.strictObject({
   logo_placement: CheckoutSessionCheckoutConfigurationBrandLogoPlacementSchema.optional(),
   logo_size: CheckoutSessionCheckoutConfigurationBrandLogoSizeSchema.optional(),
   show_display_name: z.boolean().optional(),
-  color_primary: z.string().nullable().optional(),
-  color_accent: z.string().nullable().optional(),
-  color_background: z.string().nullable().optional(),
-  color_text: z.string().nullable().optional(),
+  color_primary: z.string().regex(new RegExp("^#[0-9a-f]{6}$")).nullable().optional(),
+  color_accent: z.string().regex(new RegExp("^#[0-9a-f]{6}$")).nullable().optional(),
+  color_background: z.string().regex(new RegExp("^#[0-9a-f]{6}$")).nullable().optional(),
+  color_text: z.string().regex(new RegExp("^#[0-9a-f]{6}$")).nullable().optional(),
   theme: CheckoutSessionCheckoutConfigurationBrandThemeSchema.nullable().optional(),
   border_radius: z.number().int().nonnegative().max(24).nullable().optional(),
   font_family: CheckoutSessionCheckoutConfigurationBrandFontFamilySchema.nullable().optional(),
@@ -388,7 +476,7 @@ export const CheckoutConfigurationPatchParamsCustomFieldOptionSchema = z.strictO
 export type CheckoutConfigurationPatchParamsCustomFieldOption = z.input<typeof CheckoutConfigurationPatchParamsCustomFieldOptionSchema>;
 
 export const CheckoutConfigurationPatchParamsCustomFieldSchema = z.strictObject({
-  key: z.string(),
+  key: z.string().regex(new RegExp("^[a-z][a-z0-9_]{0,39}$")),
   label: z.string().min(1).max(60),
   type: CheckoutSessionCheckoutConfigurationCustomFieldTypeSchema,
   required: z.boolean(),
@@ -447,7 +535,7 @@ export type CheckoutConfigurationPatchParamsSession = z.input<typeof CheckoutCon
 
 export const CheckoutConfigurationPatchParamsSupportSchema = z.strictObject({
   show: z.boolean().optional(),
-  email: z.email().max(254).nullable().optional(),
+  email: z.email().max(254).regex(new RegExp("^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$")).nullable().optional(),
   url: z.string().max(2048).nullable().optional(),
   phone: z.string().min(1).max(32).nullable().optional(),
 });
@@ -479,3 +567,64 @@ export const ResetCheckoutConfigurationParamsSchema = z.strictObject({
   account_id: z.string().optional(),
 });
 export type ResetCheckoutConfigurationParams = z.input<typeof ResetCheckoutConfigurationParamsSchema>;
+
+export const AccountRequirementRetrieveResultDocumentSchema = z.looseObject({
+  id: z.string(),
+  ask: z.string(),
+  name: z.string(),
+  content_type: z.string(),
+  size_bytes: z.number().int(),
+  created_at: InstantSchema,
+});
+export type AccountRequirementRetrieveResultDocument = z.infer<typeof AccountRequirementRetrieveResultDocumentSchema>;
+
+export const AccountRequirementRetrieveResultSchema = z.looseObject({
+  object: z.literal("account_requirement"),
+  id: z.string(),
+  account_id: z.string(),
+  kind: z.string(),
+  kyc: z.boolean(),
+  subject: AccountRequirementSubjectSchema,
+  asks: z.array(z.string()),
+  effects: z.array(AccountRequirementEffectSchema),
+  notice: z.boolean(),
+  note: z.string().nullable(),
+  status: z.string(),
+  decision_note: z.string().nullable(),
+  next_effect_at: InstantSchema.nullable(),
+  submitted_at: InstantSchema.nullable(),
+  decided_at: InstantSchema.nullable(),
+  created_at: InstantSchema,
+  updated_at: InstantSchema,
+  /**
+   * This caller may upload documents and submit now: the requirement waits for the merchant and the caller may update the account.
+   */
+  can_submit: z.boolean(),
+  documents: z.array(AccountRequirementRetrieveResultDocumentSchema),
+});
+export type AccountRequirementRetrieveResult = z.infer<typeof AccountRequirementRetrieveResultSchema>;
+
+export const AccountRequirementListResultSchema = z.looseObject({
+  object: z.literal("account_requirement"),
+  id: z.string(),
+  account_id: z.string(),
+  kind: z.string(),
+  kyc: z.boolean(),
+  subject: AccountRequirementSubjectSchema,
+  asks: z.array(z.string()),
+  effects: z.array(AccountRequirementEffectSchema),
+  notice: z.boolean(),
+  note: z.string().nullable(),
+  status: z.string(),
+  decision_note: z.string().nullable(),
+  next_effect_at: InstantSchema.nullable(),
+  submitted_at: InstantSchema.nullable(),
+  decided_at: InstantSchema.nullable(),
+  created_at: InstantSchema,
+  updated_at: InstantSchema,
+  /**
+   * This caller may upload documents and submit now: the requirement waits for the merchant and the caller may update the account.
+   */
+  can_submit: z.boolean(),
+});
+export type AccountRequirementListResult = z.infer<typeof AccountRequirementListResultSchema>;

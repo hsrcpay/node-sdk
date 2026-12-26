@@ -102,10 +102,10 @@ describe("payments.retrieve and list", () => {
     expect(calls[0]?.url).toBe("http://api.test/v1/payments/pay%2F1?include_charges=true");
   });
 
-  test("a false flag is omitted: the API would read the string \"false\" as true", async () => {
+  test("a false flag is sent as false; only an absent flag is left out", async () => {
     const { client, calls } = setup(ok(payment()));
-    await client.payments.retrieve("pay_1", { include_charges: false, include_customer: true, include_payment_provider_details: false });
-    expect(calls[0]?.url).toBe("http://api.test/v1/payments/pay_1?include_customer=true");
+    await client.payments.retrieve("pay_1", { include_charges: false, include_customer: true, include_events: undefined });
+    expect(calls[0]?.url).toBe("http://api.test/v1/payments/pay_1?include_charges=false&include_customer=true");
   });
 
   test("parses expanded charges, routing plans and the next action", async () => {
@@ -269,6 +269,40 @@ describe("payments.prepare, preparations and continue", () => {
     expect(calls[0]?.url).toBe("http://api.test/v1/payments/pay_1/continue");
     expect(calls[0]?.body).toEqual({ charge_id: "chg_1", provider_return });
     invalid(() => client.payments.continue("pay_1", {} as never), "charge_id");
+  });
+});
+
+describe("payments.lookupCard", () => {
+  test("posts the BIN, moves account_id to the query and parses the card facts", async () => {
+    const { client, calls } = setup(ok(fx.cardLookup()));
+    const lookup = await client.payments.lookupCard({ bin: "42424242", amount: 2500, currency: "TRY", drivers: ["stripe"], account_id: "acc_1" });
+    expect(lookup).toMatchObject({ bin: "424242", card: { network: "visa", origin: "domestic" }, options: { installments: [2, 3] }, payable: true });
+    expect(calls[0]?.method).toBe("POST");
+    expect(calls[0]?.url).toBe("http://api.test/v1/payments/card_lookup?account_id=acc_1");
+    expect(calls[0]?.body).toEqual({ bin: "42424242", amount: 2500, currency: "TRY", drivers: ["stripe"] });
+    expect(calls[0]?.headers["Idempotency-Key"]).toMatch(/^hsrc_/);
+  });
+
+  test("needs a BIN and an integer amount", () => {
+    const { client, calls } = setup(ok(fx.cardLookup()));
+    invalid(() => client.payments.lookupCard({ amount: 2500, currency: "TRY" } as never), "bin");
+    invalid(() => client.payments.lookupCard({ bin: "424242", amount: "2500", currency: "TRY" } as never), "amount");
+    expect(calls).toHaveLength(0);
+  });
+
+  test.each(["4111111111111111", "4111 1111 1111 1111", "41111"])("refuses %s as a BIN and keeps it out of the error", (bin) => {
+    const { client, calls } = setup(ok(fx.cardLookup()));
+    let thrown: unknown;
+    try {
+      client.payments.lookupCard({ bin, amount: 2500, currency: "TRY" });
+    } catch (e) {
+      thrown = e;
+    }
+    expect(thrown).toBeInstanceOf(HsrcpayValidationError);
+    const error = thrown as HsrcpayValidationError;
+    expect(error.message).toContain("bin");
+    for (const text of [error.message, String(error.stack), JSON.stringify(error), Bun.inspect(error)]) expect(text).not.toContain(bin);
+    expect(calls).toHaveLength(0);
   });
 });
 

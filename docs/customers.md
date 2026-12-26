@@ -32,12 +32,14 @@ const [match] = (await hsrcpay.customers.list({ external_reference: "crm-1042" }
 ## Notes
 
 - `name` is required on create. `email` must be a valid address or `null`. `data` is reserved; the API only accepts `{}`.
-- `update` takes `name`, `email`, `phone`, `address`, `city`, `state`, `zip`, `country` and `metadata`. Manage the
-  address list through `customers.addresses`.
+- `update` takes `name`, `email`, `phone`, `country` and `metadata`. `null` clears `name`, `phone` or `country`. Addresses
+  have their own calls: `customers.addresses`.
+- `list` takes `guest` and `has_active_subscription` as the strings `"true"` or `"false"`. `include_stats` on `list` and
+  `retrieve` is a boolean.
 - Address `type` is `BILLING`, `SHIPPING` or `BOTH`. `is_default` is required when creating an address on its own.
 - Deleting a customer that still has a subscription answers **409** with `errorCode: "customer_has_active_subscriptions"`.
   See [errors](errors.md).
-- Pending invoice items are charges (positive `amount`) or credits (negative) waiting for the customer's next invoice.
+- Pending invoice items are charges (positive integer `amount`) or credits (negative) waiting for the customer's next invoice.
   Items with the same `group_key` become one line. `invoice` bills the pending items of one currency that no renewal
   invoice will take (null when there is nothing to charge). `void` cancels an item no invoice has taken yet (409
   otherwise).

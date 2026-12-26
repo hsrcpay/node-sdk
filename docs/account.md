@@ -15,6 +15,23 @@ Needs a **secret key**. See [where `account_id` is needed](account-id.md). The a
 - `update` takes `name`, `country` (`US` or `TR`), `timezone` (an IANA name from the list in
   `UpdateAccountParamsTimezone`) and `metadata`. The account's currency is not changeable here; replies carry
   `platform_billing_currency`. Omitted fields keep their value. Metadata keys you send overwrite the stored ones.
+- `retrieve` also returns `requirements_status` (`clear`, `attention_required` or `restricted`), `requirements` and
+  `partner_suspension` (null when a partner did not suspend the account). `update` answers without these three fields.
+
+## Requirements
+
+Information HSRCPay asks the account for, such as company documents.
+
+| Method | Request |
+|---|---|
+| `account.requirements.list(id)` | `GET /v1/accounts/:id/requirements` |
+| `account.requirements.retrieve(id, requirementId)` | `GET /v1/accounts/:id/requirements/:requirement_id` |
+| `account.requirements.submit(id, requirementId)` | `POST /v1/accounts/:id/requirements/:requirement_id/submit` |
+
+- `asks` lists what is needed. `effects` lists what stops (`stop`), from when (`from`) and whether it already applies
+  (`in_force`).
+- `retrieve` also returns the uploaded `documents`. The SDK has no method to upload a document.
+- `submit` sends the requirement to review. `can_submit` on `list` and `retrieve` tells whether it can be submitted.
 
 ## Settings
 
