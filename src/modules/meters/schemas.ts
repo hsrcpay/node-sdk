@@ -45,7 +45,7 @@ export type ListMetersParams = z.input<typeof ListMetersParamsSchema>;
 
 export const CreateMeterParamsSchema = z.strictObject({
   account_id: z.string().optional(),
-  event_name: z.string().min(1).max(128),
+  event_name: z.string().min(1).max(128).regex(new RegExp("^[a-z0-9][a-z0-9_.-]*$")),
   display_name: z.string().min(1),
   aggregation: MeterAggregationSchema,
   value_key: z.string().min(1).max(128).optional(),

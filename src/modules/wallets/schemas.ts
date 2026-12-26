@@ -72,7 +72,7 @@ export const ListWalletsParamsSchema = PageParamsSchema.extend({
   customer_id: z.string().optional(),
   currency: CurrencySchema.optional(),
   status: WalletStatusSchema.optional(),
-  include_archived: z.string().optional(),
+  include_archived: z.boolean().optional(),
 });
 export type ListWalletsParams = z.input<typeof ListWalletsParamsSchema>;
 
@@ -95,6 +95,7 @@ export type UpdateWalletParams = z.input<typeof UpdateWalletParamsSchema>;
 /** Credits given balance instead of cash: spent first, never paid out, gone after `expires_at`. */
 export const CreditWalletParamsGrantSchema = z.strictObject({
   kind: CreditWalletParamsGrantKindSchema,
+  /** ISO-8601 instant. */
   expires_at: InstantSchema.optional(),
 });
 export type CreditWalletParamsGrant = z.input<typeof CreditWalletParamsGrantSchema>;
@@ -180,7 +181,9 @@ export const TransferCreditsToWalletParamsSchema = z.strictObject({
 export type TransferCreditsToWalletParams = z.input<typeof TransferCreditsToWalletParamsSchema>;
 
 export const WalletStatementParamsSchema = z.strictObject({
+  /** ISO-8601 instant. */
   from: z.string().optional(),
+  /** ISO-8601 instant. */
   to: z.string().optional(),
 });
 export type WalletStatementParams = z.input<typeof WalletStatementParamsSchema>;
@@ -210,7 +213,9 @@ export const WalletStatementSchema = z.looseObject({
 export type WalletStatement = z.infer<typeof WalletStatementSchema>;
 
 export const ListWalletTransactionsParamsSchema = PageParamsSchema.extend({
+  /** ISO-8601 instant. */
   from: z.string().optional(),
+  /** ISO-8601 instant. */
   to: z.string().optional(),
 });
 export type ListWalletTransactionsParams = z.input<typeof ListWalletTransactionsParamsSchema>;

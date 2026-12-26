@@ -113,7 +113,7 @@ export const UpdateBillingSettingsParamsProrationSchema = z.strictObject({
 export type UpdateBillingSettingsParamsProration = z.input<typeof UpdateBillingSettingsParamsProrationSchema>;
 
 export const UpdateBillingSettingsParamsInvoiceSchema = z.strictObject({
-  number_prefix: z.string().optional(),
+  number_prefix: z.string().regex(new RegExp("^[A-Z0-9][A-Z0-9-]{0,11}$")).optional(),
 });
 export type UpdateBillingSettingsParamsInvoice = z.input<typeof UpdateBillingSettingsParamsInvoiceSchema>;
 

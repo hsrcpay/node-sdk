@@ -75,7 +75,7 @@ export const ListPaymentProviderConfigsParamsSchema = PageParamsSchema.extend({
   /**
    * `true` adds `stats` from the account's charges: `success_rate` and `p50_latency_ms` (last 24 hours, latency only for charges without a customer step) and `timeouts_1h` (failed charges the provider never answered, last hour).
    */
-  include_stats: z.string().optional(),
+  include_stats: z.boolean().optional(),
 });
 export type ListPaymentProviderConfigsParams = z.input<typeof ListPaymentProviderConfigsParamsSchema>;
 

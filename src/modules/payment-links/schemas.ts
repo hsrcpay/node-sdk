@@ -93,15 +93,20 @@ export const CreatePaymentLinkParamsSchema = z.strictObject({
   name: z.string().min(1).max(255),
   currency: CurrencySchema,
   amount_mode: CheckoutSessionAmountModeSchema,
-  fixed_amount: z.unknown().optional(),
-  customer_input_min: z.unknown().optional(),
-  customer_input_max: z.unknown().optional(),
-  customer_input_preset: z.unknown().optional(),
+  /** Minor units as a string of digits, greater than 0, e.g. "1000". */
+  fixed_amount: z.string().regex(new RegExp("^\\d+$")).optional(),
+  /** Minor units as a string of digits, e.g. "1000". */
+  customer_input_min: z.string().regex(new RegExp("^\\d+$")).optional(),
+  /** Minor units as a string of digits, greater than 0, e.g. "1000". */
+  customer_input_max: z.string().regex(new RegExp("^\\d+$")).optional(),
+  /** Minor units as a string of digits, greater than 0, e.g. "1000". */
+  customer_input_preset: z.string().regex(new RegExp("^\\d+$")).optional(),
   collect_address: CheckoutSessionCollectAddressSchema.optional(),
   collect_phone: z.boolean().optional(),
   after_completion_type: CheckoutSessionAfterCompletionTypeSchema.optional(),
   after_completion_url: z.string().optional(),
   after_completion_message: z.string().optional(),
+  /** ISO-8601 instant in UTC (`Z`), in the future. */
   expires_at: InstantSchema.nullable().optional(),
   metadata: MetadataSchema.optional(),
 });
@@ -112,14 +117,19 @@ export const UpdatePaymentLinkParamsSchema = z.strictObject({
   status: UpdatePaymentLinkParamsStatusSchema.optional(),
   currency: CurrencySchema.optional(),
   amount_mode: CheckoutSessionAmountModeSchema.optional(),
-  fixed_amount: z.unknown().optional(),
-  customer_input_min: z.unknown().optional(),
-  customer_input_max: z.unknown().optional(),
-  customer_input_preset: z.unknown().optional(),
+  /** Minor units as a string of digits, greater than 0, e.g. "1000". */
+  fixed_amount: z.string().regex(new RegExp("^\\d+$")).optional(),
+  /** Minor units as a string of digits, e.g. "1000". */
+  customer_input_min: z.string().regex(new RegExp("^\\d+$")).nullable().optional(),
+  /** Minor units as a string of digits, greater than 0, e.g. "1000". */
+  customer_input_max: z.string().regex(new RegExp("^\\d+$")).nullable().optional(),
+  /** Minor units as a string of digits, greater than 0, e.g. "1000". */
+  customer_input_preset: z.string().regex(new RegExp("^\\d+$")).optional(),
   collect_address: CheckoutSessionCollectAddressSchema.optional(),
   after_completion_type: CheckoutSessionAfterCompletionTypeSchema.optional(),
   after_completion_url: z.string().nullable().optional(),
   after_completion_message: z.string().nullable().optional(),
+  /** ISO-8601 instant in UTC (`Z`), in the future. */
   expires_at: InstantSchema.nullable().optional(),
   metadata: MetadataSchema.optional(),
   collect_phone: z.boolean().optional(),
@@ -127,7 +137,7 @@ export const UpdatePaymentLinkParamsSchema = z.strictObject({
 export type UpdatePaymentLinkParams = z.input<typeof UpdatePaymentLinkParamsSchema>;
 
 export const OpenPaymentLinkParamsSchema = z.strictObject({
-  /** Hosted checkout app origin (e.g. http://localhost:3065). Optional when backend CHECKOUT_SESSION_URL is set. */
+  /** Origin of the hosted checkout app to build the checkout link with. Leave out to use the default checkout. */
   checkout_base_url: z.url().optional(),
 });
 export type OpenPaymentLinkParams = z.input<typeof OpenPaymentLinkParamsSchema>;

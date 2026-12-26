@@ -17,8 +17,9 @@ try {
 ```
 
 Objects are strict: an unknown key is rejected, which catches typos. The SDK checks what the contract states: types,
-required fields, enums and numeric or length limits. Card data is checked as strings only. Metadata takes at most 100
-keys. The API stays the source of truth for business rules and answers 400 for the rest.
+required fields, enums, numeric or length limits and text patterns (a card's expiry and CVV, colors, feature keys, dates
+of reports). The card number itself is checked by the API. Metadata takes at most 100 keys. The API stays the source of
+truth for business rules and answers 400 for the rest. An error names the field and the rule, never the value.
 
 ## Response validation
 

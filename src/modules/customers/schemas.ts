@@ -2,6 +2,7 @@
 // sdkgen 0.2.0, HSRCPay API 2026-12-19.
 import { z } from "zod";
 import { CurrencySchema, InstantSchema, MetadataSchema, PageParamsSchema } from "../../core/schemas";
+import { BooleanTextSchema } from "../payment-providers/schemas";
 import { ListPaymentsParamsCustomerOpSchema, ListPaymentsParamsOrderDirectionSchema } from "../payments/schemas";
 
 export const AddressType = { BILLING: "BILLING", SHIPPING: "SHIPPING", BOTH: "BOTH" } as const;
@@ -63,7 +64,7 @@ export type PendingInvoiceItemInvoiceResultLineType = z.infer<typeof PendingInvo
 
 export const RetrieveCustomerParamsSchema = z.strictObject({
   /** `true` adds `stats` to the customer. */
-  include_stats: z.string().optional(),
+  include_stats: z.boolean().optional(),
 });
 export type RetrieveCustomerParams = z.input<typeof RetrieveCustomerParamsSchema>;
 
@@ -148,11 +149,11 @@ export const ListCustomersParamsSchema = PageParamsSchema.extend({
   /** Comma separated ISO 3166-1 alpha-2 codes, e.g. `TR,DE`. */
   country: z.string().optional(),
   /** `true` only guest customers, `false` only registered ones. */
-  guest: z.string().optional(),
+  guest: BooleanTextSchema.optional(),
   /** `true` only customers with a live subscription (`ACTIVE`, `TRIALING`, `PAST_DUE`), `false` only those without. */
-  has_active_subscription: z.string().optional(),
+  has_active_subscription: BooleanTextSchema.optional(),
   /** `true` adds `stats` to every customer. */
-  include_stats: z.string().optional(),
+  include_stats: z.boolean().optional(),
   /** ISO-8601 instant, included. */
   created_from: z.string().optional(),
   /** ISO-8601 instant, included. */
@@ -182,7 +183,7 @@ export const CreateCustomerParamsSchema = z.strictObject({
   /** Account to attach the customer to. */
   account_id: z.string().optional(),
   name: z.string(),
-  email: z.email().nullable().optional(),
+  email: z.email().regex(new RegExp("^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$")).nullable().optional(),
   data: z.record(z.string(), z.unknown()).optional(),
   phone: z.string().nullable().optional(),
   country: z.string().nullable().optional(),
@@ -194,14 +195,10 @@ export const CreateCustomerParamsSchema = z.strictObject({
 export type CreateCustomerParams = z.input<typeof CreateCustomerParamsSchema>;
 
 export const UpdateCustomerParamsSchema = z.strictObject({
-  name: z.string().optional(),
-  email: z.email().optional(),
-  phone: z.string().optional(),
-  address: z.string().optional(),
-  city: z.string().optional(),
-  state: z.string().optional(),
-  zip: z.string().optional(),
-  country: z.string().optional(),
+  name: z.string().nullable().optional(),
+  email: z.email().regex(new RegExp("^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$")).optional(),
+  phone: z.string().nullable().optional(),
+  country: z.string().nullable().optional(),
   metadata: MetadataSchema.optional(),
 });
 export type UpdateCustomerParams = z.input<typeof UpdateCustomerParamsSchema>;
@@ -268,8 +265,10 @@ export const AddPendingInvoiceItemParamsSchema = z.strictObject({
   key: z.string().min(1).max(255),
   group_key: z.string().min(1).max(255),
   description: z.string().min(1).max(500),
-  amount: z.unknown(),
+  /** Minor units. */
+  amount: z.number().int(),
   currency: CurrencySchema,
+  /** ISO-8601 instant. */
   occurred_at: InstantSchema.optional(),
   source_type: z.string().min(1).max(100).nullable().optional(),
   source_id: z.string().min(1).max(255).nullable().optional(),

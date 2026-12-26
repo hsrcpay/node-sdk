@@ -20,6 +20,7 @@ All amounts are integers in minor units. Currencies: `USD`, `TRY`, `EUR`, `GBP`,
 | `payments.accept(id, options?)` | `POST /v1/payments/:id/accept` | Accepts the crypto funds of a payment in `REQUIRES_REVIEW`. |
 | `payments.methods(id, options?)` | `GET /v1/payments/:id/methods` | The methods the payment can be paid with. |
 | `payments.timeline(id, params?, options?)` | `GET /v1/payments/:id/timeline` | Routing, attempts, 3D Secure and fallbacks. Cursor with `starting_after`. |
+| `payments.lookupCard(params, options?)` | `POST /v1/payments/card_lookup` | Card facts and installment counts for the first 6 to 8 digits (`bin`). Send `payment_id`, or `amount` and `currency`. Never send the full card number. |
 
 ### Create
 
@@ -49,9 +50,9 @@ with `capture` and `card.authentication` always filled in.
 
 `payment_method` is one of:
 
-- a card: `{ type: "card", data: { name, pan, month, year, cvv? }, save?: true }`. All fields are strings. The API
-  checks the format: `pan` is 12 to 19 digits (spaces and dashes between them allowed), `month` is 1 to 12 (`7` or
-  `07`), `year` has 2 or 4 digits, and `cvv`, when given, has 3 or 4 digits;
+- a card: `{ type: "card", data: { name, pan, month, year, cvv? }, save?: true }`. All fields are strings. `month`
+  is 1 to 12 (`7` or `07`), `year` has 2 or 4 digits and `cvv`, when given, has 3 or 4 digits: the SDK checks these. The
+  API checks `pan`: 12 to 19 digits, spaces and dashes between them allowed;
 - a card the provider's own page collects: `{ type: "card", hosted: true }` (never saved);
 - a wallet: `{ type: "wallet", data: { brand: "cash_app_pay" | "papara" | "paypal", handle?, cashtag? } }`;
 - crypto: `{ type: "crypto", data: { asset: "usdc", network: "solana", payer_address?, refund_address? } }`;
@@ -134,8 +135,8 @@ one entry per method key. The publishable-key client has it too.
 ### Include flags
 
 `include_charges` embeds `charges` (and `latest_attempt`), `include_routing_plans` embeds `routing_plans`,
-`include_customer` embeds `customer` and `include_events` embeds the timeline `events`. A flag set to `false` is not
-sent: the API treats any value it receives as on, so leaving a flag out is the only way to turn it off.
+`include_customer` embeds `customer` and `include_events` embeds the timeline `events`. `false` is sent as `false` and
+means the same as leaving the flag out.
 `include_payment_provider_details` is reserved by the API and has no effect.
 
 ## Charges

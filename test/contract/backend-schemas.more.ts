@@ -56,16 +56,12 @@ export const CustomerCreateBodySchema = z.object({
 
 export const CustomerCreateQuerySchema = z.object({ account_id: z.string().optional() });
 
+/** `address`, `city`, `state` and `zip` answer 400 `customer_address_field_not_supported`. */
 export const CustomerUpdateBodySchema = z.object({
-  name: z.string().optional(),
+  name: z.string().nullable().optional(),
   email: z.email().optional(),
-  phone: z.string().optional(),
-  // Accepted by the HTTP schema, then dropped by the use case (`UpdateCustomerCommandContract`); the SDK leaves them out.
-  address: z.string().optional(),
-  city: z.string().optional(),
-  state: z.string().optional(),
-  zip: z.string().optional(),
-  country: z.string().optional(),
+  phone: z.string().nullable().optional(),
+  country: z.string().nullable().optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
 });
 

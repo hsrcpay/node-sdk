@@ -78,14 +78,18 @@ export const CreateInvoiceParamsLineSchema = z.strictObject({
   description: z.string(),
   quantity: z.number().nullable().optional(),
   quantity_decimal: z.unknown().nullable().optional(),
-  unit_amount: z.unknown().nullable().optional(),
-  amount: z.unknown(),
+  /** Minor units. */
+  unit_amount: z.number().int().nullable().optional(),
+  /** Minor units. */
+  amount: z.number().int(),
   currency: CurrencySchema,
   subscription_id: z.string().nullable().optional(),
   subscription_item_id: z.string().nullable().optional(),
   price_id: z.string().nullable().optional(),
-  period_start: z.unknown().nullable().optional(),
-  period_end: z.unknown().nullable().optional(),
+  /** ISO-8601 instant. Start of the period the line covers; shown on the invoice. */
+  period_start: z.string().nullable().optional(),
+  /** ISO-8601 instant. End of the period the line covers, not before `period_start`. */
+  period_end: z.string().nullable().optional(),
   meter_id: z.string().nullable().optional(),
   usage_quantity: z.unknown().nullable().optional(),
   usage_period_start: z.unknown().nullable().optional(),
@@ -101,6 +105,9 @@ export const CreateInvoiceParamsSchema = z.strictObject({
   subscription_id: z.string().nullable().optional(),
   reason: PendingInvoiceItemInvoiceResultReasonSchema.optional(),
   currency: CurrencySchema,
+  /**
+   * ISO-8601 instant the customer pays by; without it the billing settings decide when the invoice is finalized. A past one makes the invoice overdue as soon as it is open. An invoice that is charged automatically cannot be finalized before it.
+   */
   due_at: InstantSchema.nullable().optional(),
   description: z.string().nullable().optional(),
   metadata: MetadataSchema.optional(),
@@ -109,6 +116,9 @@ export const CreateInvoiceParamsSchema = z.strictObject({
 export type CreateInvoiceParams = z.input<typeof CreateInvoiceParamsSchema>;
 
 export const UpdateInvoiceParamsInvoiceSchema = z.strictObject({
+  /**
+   * ISO-8601 instant the customer pays by; without it the billing settings decide when the invoice is finalized. A past one makes the invoice overdue as soon as it is open. An invoice that is charged automatically cannot be finalized before it.
+   */
   due_at: InstantSchema.nullable().optional(),
   description: z.string().nullable().optional(),
   collection_behavior: PendingInvoiceItemInvoiceResultCollectionBehaviorSchema.nullable().optional(),
@@ -165,14 +175,18 @@ export const UpdateInvoiceLineItemParamsLineSchema = z.strictObject({
   description: z.string().optional(),
   quantity: z.number().nullable().optional(),
   quantity_decimal: z.unknown().nullable().optional(),
-  unit_amount: z.unknown().nullable().optional(),
-  amount: z.unknown().optional(),
+  /** Minor units. */
+  unit_amount: z.number().int().nullable().optional(),
+  /** Minor units. */
+  amount: z.number().int().optional(),
   currency: CurrencySchema.optional(),
   subscription_id: z.string().nullable().optional(),
   subscription_item_id: z.string().nullable().optional(),
   price_id: z.string().nullable().optional(),
-  period_start: z.unknown().nullable().optional(),
-  period_end: z.unknown().nullable().optional(),
+  /** ISO-8601 instant. Start of the period the line covers; shown on the invoice. */
+  period_start: z.string().nullable().optional(),
+  /** ISO-8601 instant. End of the period the line covers, not before `period_start`. */
+  period_end: z.string().nullable().optional(),
   meter_id: z.string().nullable().optional(),
   usage_quantity: z.unknown().nullable().optional(),
   usage_period_start: z.unknown().nullable().optional(),
@@ -190,14 +204,18 @@ export const AddInvoiceLineItemParamsSchema = z.strictObject({
   type: PendingInvoiceItemInvoiceResultLineTypeSchema,
   description: z.string(),
   quantity: z.number().optional(),
-  unit_amount: z.unknown().nullable().optional(),
-  amount: z.unknown(),
+  /** Minor units. */
+  unit_amount: z.number().int().nullable().optional(),
+  /** Minor units. */
+  amount: z.number().int(),
   currency: CurrencySchema,
   subscription_id: z.string().nullable().optional(),
   subscription_item_id: z.string().nullable().optional(),
   price_id: z.string().nullable().optional(),
-  period_start: z.unknown().nullable().optional(),
-  period_end: z.unknown().nullable().optional(),
+  /** ISO-8601 instant. Start of the period the line covers; shown on the invoice. */
+  period_start: z.string().nullable().optional(),
+  /** ISO-8601 instant. End of the period the line covers, not before `period_start`. */
+  period_end: z.string().nullable().optional(),
   metadata: MetadataSchema.optional(),
 });
 export type AddInvoiceLineItemParams = z.input<typeof AddInvoiceLineItemParamsSchema>;

@@ -75,7 +75,7 @@ export class ProductPricesResource extends Resource {
     return this.http.data({ method: "POST", path, body, idempotent: true, ...options }, ProductPriceSchema);
   }
 
-  /** System actor only. Only unreferenced, non-default prices can be deleted; archive the rest. */
+  /** Only unreferenced, non-default prices can be deleted; archive the rest. */
   delete(productId: string, priceId: string, options: RequestOptions = {}): APIPromise<ProductDeleteResult> {
     const path = `/v1/products/${this.id(productId, "productId")}/prices/${this.id(priceId, "priceId")}`;
     return this.http.data({ method: "DELETE", path, ...options }, ProductDeleteResultSchema);

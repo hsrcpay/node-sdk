@@ -93,8 +93,8 @@ const sectionShape = (schema: Shaped, section: string) =>
   (schema.shape[section] as { unwrap: () => { unwrap?: () => Shaped } & Shaped }).unwrap();
 
 /**
- * 2026-12-19: the contract lists every body field, including the ones the backend types as `Date` or `bigint`
- * (the spec leaves them untyped, so the SDK accepts any JSON value there).
+ * 2026-12-19: the contract lists every body field, including `quantity_decimal` and `usage_*` of invoice lines. The spec
+ * leaves those untyped, so the SDK accepts any JSON value there; the backend takes only null.
  */
 
 describe("enum parity with the backend", () => {
@@ -165,6 +165,22 @@ describe("requests the SDK builds parse on the backend", () => {
     await client.invoices.lines.update("inv_1", "il_1", { line: { quantity: null, meter_id: "mtr_1", unit_amount: null } });
     expect(InvoiceCreateBodySchema.safeParse(calls[0]!.body).success).toBe(true);
     expect(InvoiceLineUpdateBodySchema.safeParse(calls[1]!.body).success).toBe(true);
+  });
+
+  test("dates are ISO 8601 text, and a Date is refused before sending", async () => {
+    const { client, calls } = setup(ok(invoice(), 201));
+    const period = { period_start: "2026-01-01T00:00:00Z", period_end: "2026-02-01T00:00:00+03:00" };
+    const line = { type: "custom", description: "January", amount: 1000, currency: "TRY", ...period } as const;
+    await client.invoices.create({ customer_id: "c", currency: "TRY", due_at: "2026-02-15T00:00:00Z", lines: [line] });
+    await client.invoices.lines.add("inv_1", line);
+    await client.invoices.lines.update("inv_1", "il_1", { line: { period_end: null } });
+    await client.subscriptions.create({ customer_id: "c", currency: "TRY", items: [{ price_id: "p" }], billing_cycle_anchor: "2026-02-01T00:00:00Z" });
+    expect(InvoiceCreateBodySchema.safeParse(calls[0]!.body).success).toBe(true);
+    expect(InvoiceLineCreateBodySchema.safeParse(calls[1]!.body).success).toBe(true);
+    expect(InvoiceLineUpdateBodySchema.safeParse(calls[2]!.body).success).toBe(true);
+    expect(SubscriptionCreateBodySchema.safeParse(calls[3]!.body).success).toBe(true);
+    expect(() => client.invoices.lines.add("inv_1", { ...line, period_start: new Date(0) } as never)).toThrow("period_start");
+    expect(calls).toHaveLength(4);
   });
 
   test("subscription and invoice metadata at the SDK's 100-key limit", async () => {

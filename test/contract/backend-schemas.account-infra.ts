@@ -380,6 +380,35 @@ export const AccountUpdateBodySchema = z.object({
   metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
+export const AccountRequirementViewSchema = z.strictObject({
+  object: z.literal("account_requirement"),
+  id: z.string(),
+  account_id: z.string(),
+  kind: z.string(),
+  kyc: z.boolean(),
+  subject: z.strictObject({ type: z.string(), id: z.string() }),
+  asks: z.array(z.string()),
+  effects: z.array(
+    z.strictObject({
+      id: z.string(),
+      stop: z.string(),
+      when: z.record(z.string(), z.string()).nullable(),
+      from: z.string(),
+      in_force: z.boolean(),
+    }),
+  ),
+  notice: z.boolean(),
+  note: z.string().nullable(),
+  status: z.string(),
+  decision_note: z.string().nullable(),
+  next_effect_at: z.string().nullable(),
+  submitted_at: z.string().nullable(),
+  decided_at: z.string().nullable(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+/** What `PUT /v1/accounts/:id` answers. */
 export const AccountPublicDtoSchema = z.strictObject({
   id: z.string(),
   workspace_id: z.string().nullable(),
@@ -393,6 +422,15 @@ export const AccountPublicDtoSchema = z.strictObject({
   created_at: z.string(),
   updated_at: z.string(),
   object: z.literal("account"),
+});
+
+/** What `GET /v1/accounts/:id` answers. */
+export const AccountDetailDtoSchema = AccountPublicDtoSchema.extend({
+  requirements_status: z.enum(["clear", "attention_required", "restricted"]),
+  requirements: z.array(AccountRequirementViewSchema),
+  partner_suspension: z
+    .strictObject({ partner_id: z.string(), level: z.enum(["workspace", "account"]), reason: z.string(), at: z.string() })
+    .nullable(),
 });
 
 export const SettingsUpdateBodySchema = z.strictObject({

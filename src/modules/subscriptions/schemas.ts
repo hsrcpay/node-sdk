@@ -178,7 +178,10 @@ export const CreateSubscriptionParamsSchema = z.strictObject({
   items: z.array(CreateSubscriptionParamsItemSchema).min(1).max(20),
   metadata: MetadataSchema.optional(),
   trial_period_days: z.number().int().positive().max(730).nullable().optional(),
-  billing_cycle_anchor: z.unknown().nullable().optional(),
+  /**
+   * ISO-8601 instant renewals are aligned to: in the future, at most one billing interval from now, not with a trial. The first, shorter period is billed pro rata.
+   */
+  billing_cycle_anchor: z.string().nullable().optional(),
   collection_behavior: PendingInvoiceItemInvoiceResultCollectionBehaviorSchema.nullable().optional(),
   days_until_due: z.number().int().nonnegative().max(365).nullable().optional(),
 });
@@ -213,7 +216,7 @@ export type CancelSubscriptionParams = z.input<typeof CancelSubscriptionParamsSc
 export const ExtendTrialSubscriptionParamsSchema = z.strictObject({
   account_id: z.string().optional(),
   /** New trial end, ISO-8601; later than the current one, in the future, at most 365 days from now. */
-  trial_end_at: InstantSchema,
+  trial_end_at: InstantSchema.regex(new RegExp("^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$")),
 });
 export type ExtendTrialSubscriptionParams = z.input<typeof ExtendTrialSubscriptionParamsSchema>;
 

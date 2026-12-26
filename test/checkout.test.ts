@@ -118,11 +118,12 @@ describe("hosted checkout flow (publishable key)", () => {
     expect(calls[0]?.body).toEqual({ amount: 4000 });
   });
 
-  test("updateAmount leaves the amount check to the API and refuses unknown keys", async () => {
+  test("updateAmount refuses a text or fractional amount and unknown keys before any request", () => {
     const { client, calls } = publicClient(ok(checkoutSession()));
-    await client.checkoutSessions.updateAmount("tok", { amount: "4000" });
-    expect(calls[0]?.body).toEqual({ amount: "4000" });
+    invalid(() => client.checkoutSessions.updateAmount("tok", { amount: "4000" } as never), "amount");
+    invalid(() => client.checkoutSessions.updateAmount("tok", { amount: 40.5 }), "amount");
     invalid(() => client.checkoutSessions.updateAmount("tok", { amount: 1, currency: "TRY" } as never), "currency");
+    expect(calls).toHaveLength(0);
   });
 
   test("prepare creates the payment to confirm", async () => {

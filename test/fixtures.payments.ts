@@ -54,6 +54,18 @@ export const paymentPreparation = (overrides: Record<string, unknown> = {}) => (
   ...overrides,
 });
 
+export const cardLookup = (overrides: Record<string, unknown> = {}) => ({
+  object: "card_lookup",
+  bin: "424242",
+  card: { brand: "Visa", network: "visa", funding: "credit", origin: "domestic", issuer: "Test Bank", issuer_country: "TR" },
+  options: { installments: [2, 3], three_ds_required: false },
+  payable: true,
+  amount: 2500,
+  currency: "TRY",
+  payment_id: null,
+  ...overrides,
+});
+
 const threeDs = {
   provider_reference: "ref_1",
   eci: "05",

@@ -5,9 +5,9 @@ import { PageParamsSchema } from "../../core/schemas";
 import { CreatePaymentParamsPreferencesMethodKindSchema } from "../payments/schemas";
 
 /** Same as `account_id`: `true` sandbox providers only, `false` production only. Not with `account_id`. */
-export const RetrievePaymentProviderParamsSandboxMode = { TRUE: "true", FALSE: "false" } as const;
-export const RetrievePaymentProviderParamsSandboxModeSchema = z.enum(RetrievePaymentProviderParamsSandboxMode);
-export type RetrievePaymentProviderParamsSandboxMode = z.infer<typeof RetrievePaymentProviderParamsSandboxModeSchema>;
+export const BooleanText = { TRUE: "true", FALSE: "false" } as const;
+export const BooleanTextSchema = z.enum(BooleanText);
+export type BooleanText = z.infer<typeof BooleanTextSchema>;
 
 export const PaymentProviderBrowserWindow = { INLINE: "inline", POPUP: "popup" } as const;
 export const PaymentProviderBrowserWindowSchema = z.enum(PaymentProviderBrowserWindow);
@@ -17,7 +17,7 @@ export const RetrievePaymentProviderParamsSchema = z.strictObject({
   /** Preferred. Providers of the account's mode (a test account is sandbox). Not with `sandbox_mode`. */
   account_id: z.string().optional(),
   /** Same as `account_id`: `true` sandbox providers only, `false` production only. Not with `account_id`. */
-  sandbox_mode: RetrievePaymentProviderParamsSandboxModeSchema.optional(),
+  sandbox_mode: BooleanTextSchema.optional(),
 });
 export type RetrievePaymentProviderParams = z.input<typeof RetrievePaymentProviderParamsSchema>;
 
@@ -64,7 +64,7 @@ export const ListPaymentProvidersParamsSchema = PageParamsSchema.extend({
   /** Preferred. Providers of the account's mode (a test account is sandbox). Not with `sandbox_mode`. */
   account_id: z.string().optional(),
   /** Same as `account_id`: `true` sandbox providers only, `false` production only. Not with `account_id`. */
-  sandbox_mode: RetrievePaymentProviderParamsSandboxModeSchema.optional(),
+  sandbox_mode: BooleanTextSchema.optional(),
   /** Matches identifier, name, family and method keys. */
   query: z.string().optional(),
   method_kind: CreatePaymentParamsPreferencesMethodKindSchema.optional(),

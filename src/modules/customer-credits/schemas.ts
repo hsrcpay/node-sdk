@@ -60,7 +60,8 @@ export type CustomerCreditTransaction = z.infer<typeof CustomerCreditTransaction
 
 export const IssueCustomerCreditParamsSchema = z.strictObject({
   currency: CurrencySchema,
-  amount: z.unknown(),
+  /** Minor units. */
+  amount: z.number().int(),
   reason: CustomerCreditTransactionReasonSchema,
   subscription_change_id: z.string().nullable().optional(),
   metadata: MetadataSchema.optional(),
@@ -69,13 +70,15 @@ export type IssueCustomerCreditParams = z.input<typeof IssueCustomerCreditParams
 
 export const ApplyCustomerCreditParamsSchema = z.strictObject({
   invoice_id: z.string(),
-  max_amount: z.unknown().optional(),
+  /** Minor units. */
+  max_amount: z.number().int().optional(),
 });
 export type ApplyCustomerCreditParams = z.input<typeof ApplyCustomerCreditParamsSchema>;
 
 export const AdjustCustomerCreditParamsSchema = z.strictObject({
   currency: CurrencySchema,
-  amount: z.unknown(),
+  /** Minor units; negative takes credit away. */
+  amount: z.number().int(),
   reason: CustomerCreditTransactionReasonSchema.optional(),
   metadata: MetadataSchema.optional(),
 });

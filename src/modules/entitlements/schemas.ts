@@ -266,7 +266,9 @@ export const CreateEntitlementGrantParamsSchema = z.strictObject({
   value: z.discriminatedUnion("type", [CreateEntitlementGrantParamsValueBooleanSchema, CreateEntitlementGrantParamsValueConfigSchema, CreateEntitlementGrantParamsValueCapacitySchema, CreateEntitlementGrantParamsValueMeteredSchema, CreateEntitlementGrantParamsValueRateSchema, CreateEntitlementGrantParamsValueCreditSchema]),
   mode: EntitlementGrantModeSchema.optional(),
   reason: z.string().min(1).nullable().optional(),
+  /** ISO-8601 instant. */
   starts_at: InstantSchema.nullable().optional(),
+  /** ISO-8601 instant. */
   expires_at: InstantSchema.nullable().optional(),
 });
 export type CreateEntitlementGrantParams = z.input<typeof CreateEntitlementGrantParamsSchema>;
@@ -304,7 +306,7 @@ export const AdjustCreditLedgerParamsSchema = z.strictObject({
   feature: z.string().min(1),
   amount: z.string().min(1),
   reason: z.string().min(3).max(500),
-  idempotency_key: z.string(),
+  idempotency_key: z.string().regex(new RegExp("^[A-Za-z0-9_-]{1,64}$")),
 });
 export type AdjustCreditLedgerParams = z.input<typeof AdjustCreditLedgerParamsSchema>;
 

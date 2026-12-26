@@ -616,13 +616,13 @@ export type SearchCheckoutSessionsParams = z.input<typeof SearchCheckoutSessions
 
 export const UpdateCheckoutAmountParamsSchema = z.strictObject({
   /** Required when amount_mode is CUSTOMER_INPUT. Must be within min/max bounds. */
-  amount: z.unknown(),
+  amount: z.number().int(),
 });
 export type UpdateCheckoutAmountParams = z.input<typeof UpdateCheckoutAmountParamsSchema>;
 
 export const PrepareCheckoutParamsPayerSchema = z.strictObject({
   name: z.string().optional(),
-  email: z.email().optional(),
+  email: z.email().regex(new RegExp("^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$")).optional(),
   phone: z.string().optional(),
   locale: z.string().optional(),
   billing_address: z.record(z.string(), z.unknown()).nullable().optional(),

@@ -29,7 +29,7 @@ export type Webhook = z.infer<typeof WebhookSchema>;
 export const ListWebhooksParamsSchema = z.strictObject({
   account_id: z.string().optional(),
   /** `true` adds `stats`: the success rate of the last 24 hours and the failed deliveries waiting for a retry. */
-  include_stats: z.string().optional(),
+  include_stats: z.boolean().optional(),
 });
 export type ListWebhooksParams = z.input<typeof ListWebhooksParamsSchema>;
 

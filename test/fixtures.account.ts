@@ -74,6 +74,46 @@ export const billingSettings = (overrides: Record<string, unknown> = {}) => ({
 });
 
 export const account = (overrides: Record<string, unknown> = {}) => ({
+  ...accountUpdateResult(),
+  requirements_status: "clear",
+  requirements: [],
+  partner_suspension: null,
+  ...overrides,
+});
+
+export const accountRequirement = (overrides: Record<string, unknown> = {}) => ({
+  object: "account_requirement",
+  id: "req_1",
+  account_id: "acc_1",
+  kind: "company_documents",
+  kyc: true,
+  subject: { type: "account", id: "acc_1" },
+  asks: ["company_registration"],
+  effects: [{ id: "eff_1", stop: "payments.create", when: { card_country: "foreign" }, from: "2026-02-01T00:00:00.000Z", in_force: false }],
+  notice: true,
+  note: null,
+  status: "open",
+  decision_note: null,
+  next_effect_at: "2026-02-01T00:00:00.000Z",
+  submitted_at: null,
+  decided_at: null,
+  created_at: T,
+  updated_at: T,
+  ...overrides,
+});
+
+export const requirementDocument = (overrides: Record<string, unknown> = {}) => ({
+  id: "doc_1",
+  ask: "company_registration",
+  name: "registration.pdf",
+  content_type: "application/pdf",
+  size_bytes: 48213,
+  created_at: T,
+  ...overrides,
+});
+
+/** What `account.update` answers: the account without its requirement fields. */
+export const accountUpdateResult = (overrides: Record<string, unknown> = {}) => ({
   id: "acc_1",
   workspace_id: null,
   name: "Acme",

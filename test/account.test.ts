@@ -10,7 +10,9 @@ import { WebhooksResource } from "../src/modules/webhooks";
 import { checkoutSession } from "./fixtures.more";
 import {
   account,
+  accountRequirement,
   accountSettings,
+  accountUpdateResult,
   activityEvent,
   activityPage,
   billingSettings,
@@ -18,6 +20,7 @@ import {
   paymentLinkStats,
   paymentsSummary,
   reportExport,
+  requirementDocument,
   settingsAuditEntry,
   webhook,
   webhookAttempt,
@@ -116,12 +119,14 @@ describe("payment links", () => {
     expect(calls[0]?.body).toEqual({ name: "Pro", currency: "USD", amount_mode: "FIXED" });
   });
 
-  test("create rejects an empty or over-long name, an unknown amount mode and an unknown currency", async () => {
+  test("create rejects an empty or over-long name, an unknown amount mode, a number as an amount and an unknown currency", async () => {
     const { http, calls } = setup(ok(paymentLink(), 201));
     const links = new PaymentLinksResource(http);
     invalid(() => links.create({ name: "", currency: "USD", amount_mode: "LINE_ITEMS" }), "name");
     invalid(() => links.create({ name: "n".repeat(256), currency: "USD", amount_mode: "LINE_ITEMS" }), "name");
     invalid(() => links.create({ name: "Pro", currency: "USD", amount_mode: "FREE" as never }), "amount_mode");
+    invalid(() => links.create({ name: "Pro", currency: "USD", amount_mode: "FIXED", fixed_amount: 1000 as never }), "fixed_amount");
+    invalid(() => links.create({ name: "Pro", currency: "USD", amount_mode: "FIXED", fixed_amount: "10.00" }), "fixed_amount");
     invalid(() => links.create({ name: "Pro", currency: "XYZ" as "USD", amount_mode: "LINE_ITEMS" }), "currency");
     invalid(() => links.create({ name: "Pro", currency: "USD", amount_mode: "LINE_ITEMS", after_completion_type: "CLOSE" as never }), "after_completion_type");
     expect(calls).toHaveLength(0);
@@ -151,6 +156,15 @@ describe("payment links", () => {
     expect(calls[0]?.method).toBe("PATCH");
     expect(calls[0]?.url).toBe("http://api.test/v1/payment-links/pl_1");
     expect(calls[0]?.body).toEqual({ status: "INACTIVE", after_completion_url: null });
+  });
+
+  test("update sends null to remove a customer input limit, without a name", async () => {
+    const { http, calls } = setup(ok(paymentLink({ amount_mode: "CUSTOMER_INPUT" })));
+    const links = new PaymentLinksResource(http);
+    await links.update("pl_1", { customer_input_min: "100", customer_input_max: null });
+    expect(calls[0]?.body).toEqual({ customer_input_min: "100", customer_input_max: null });
+    invalid(() => links.update("pl_1", { fixed_amount: null } as never), "fixed_amount");
+    expect(calls).toHaveLength(1);
   });
 
   test("update rejects the EXPIRED status and unknown fields", async () => {
@@ -251,15 +265,46 @@ describe("billing settings", () => {
 
 describe("account", () => {
   test("retrieve reads one account by id", async () => {
-    const { http, calls } = setup(ok(account()));
+    const { http, calls } = setup(ok(account({ requirements_status: "attention_required", requirements: [accountRequirement()] })));
     const result = await new AccountResource(http).retrieve("acc_1");
     expect(result.country).toBe("TR");
     expect(result.platform_billing_currency).toBe("USD");
+    expect(result.requirements_status).toBe("attention_required");
+    expect(result.requirements[0]?.effects[0]?.stop).toBe("payments.create");
+    expect(result.partner_suspension).toBeNull();
     expect(calls[0]?.url).toBe("http://api.test/v1/accounts/acc_1");
   });
 
+  test("requirements list reads the open requirements", async () => {
+    const { http, calls } = setup(ok([accountRequirement({ can_submit: false })]));
+    const requirements = await new AccountResource(http).requirements.list("acc_1");
+    expect(requirements.map((r) => [r.id, r.can_submit])).toEqual([["req_1", false]]);
+    expect(calls[0]?.method).toBe("GET");
+    expect(calls[0]?.url).toBe("http://api.test/v1/accounts/acc_1/requirements");
+  });
+
+  test("requirements retrieve reads the uploaded documents", async () => {
+    const { http, calls } = setup(ok(accountRequirement({ can_submit: true, documents: [requirementDocument()] })));
+    const requirement = await new AccountResource(http).requirements.retrieve("acc_1", "req_1");
+    expect(requirement.can_submit).toBe(true);
+    expect(requirement.documents[0]?.size_bytes).toBe(48213);
+    expect(calls[0]?.url).toBe("http://api.test/v1/accounts/acc_1/requirements/req_1");
+  });
+
+  test("requirements submit posts without a body and rejects an empty id", async () => {
+    const { http, calls } = setup(ok(accountRequirement({ status: "pending_review", submitted_at: "2026-01-02T00:00:00.000Z" })));
+    const requirements = new AccountResource(http).requirements;
+    expect((await requirements.submit("acc_1", "req_1")).status).toBe("pending_review");
+    expect(calls[0]?.method).toBe("POST");
+    expect(calls[0]?.url).toBe("http://api.test/v1/accounts/acc_1/requirements/req_1/submit");
+    expect(calls[0]?.body).toBeUndefined();
+    expect(calls[0]?.headers["Idempotency-Key"]).toMatch(/^hsrc_/);
+    invalid(() => requirements.submit("acc_1", " "), "requirementId");
+    expect(calls).toHaveLength(1);
+  });
+
   test("update sends PUT with the given fields", async () => {
-    const { http, calls } = setup(ok(account({ name: "Acme Ltd", timezone: "UTC" })));
+    const { http, calls } = setup(ok(accountUpdateResult({ name: "Acme Ltd", timezone: "UTC" })));
     const result = await new AccountResource(http).update("acc_1", { name: "Acme Ltd", timezone: "UTC", metadata: { tier: "gold" } });
     expect(result.name).toBe("Acme Ltd");
     expect(calls[0]?.method).toBe("PUT");

@@ -1,7 +1,7 @@
 /**
  * Backend request and response schemas for disputes, subscriptions and invoices, copied from the hsrcpay monorepo
  * (packages/core/{payments,billing}/src/**\/infrastructure/in/http and the use-case contracts they reuse).
- * Date and bigint fields of requests are kept as the backend types them; the SDK does not offer those fields.
+ * `quantity_decimal` and `usage_*` of request lines are kept as the backend types them: it takes only null for them.
  * Keep in sync with the backend.
  */
 import z from "zod";
@@ -45,6 +45,8 @@ export const BILLING_ENUMS = {
 const currency = z.enum(BACKEND_ENUMS.currency);
 const collectionBehavior = z.enum(BILLING_ENUMS.collectionBehavior);
 const iso = z.string();
+/** An instant in a request body: `Z` or a UTC offset is required. */
+const isoInput = z.iso.datetime({ offset: true });
 const minor = z.number().int();
 
 /* ---------- disputes ---------- */
@@ -132,7 +134,7 @@ export const SubscriptionCreateBodySchema = z.object({
     .max(20),
   metadata: z.record(z.string(), z.unknown()).optional(),
   trial_period_days: z.number().int().positive().max(730).nullable().optional(),
-  billing_cycle_anchor: z.date().nullable().optional(),
+  billing_cycle_anchor: isoInput.nullable().optional(),
   collection_behavior: collectionBehavior.nullable().optional(),
   days_until_due: z.number().int().min(0).max(365).nullable().optional(),
 });
@@ -278,8 +280,8 @@ const CreateInvoiceLineItemInput = z.object({
   subscription_id: z.string().nullable().default(null),
   subscription_item_id: z.string().nullable().default(null),
   price_id: z.string().nullable().default(null),
-  period_start: z.date().nullable().default(null),
-  period_end: z.date().nullable().default(null),
+  period_start: isoInput.nullable().default(null),
+  period_end: isoInput.nullable().default(null),
   meter_id: z.string().nullable().optional(),
   usage_quantity: z.bigint().nullable().optional(),
   usage_period_start: z.date().nullable().optional(),
@@ -291,14 +293,14 @@ export const InvoiceCreateBodySchema = z.object({
   subscription_id: z.string().nullable().optional(),
   reason: z.enum(BILLING_ENUMS.invoiceReason).optional(),
   currency,
-  due_at: z.date().nullable().optional(),
+  due_at: isoInput.nullable().optional(),
   description: z.string().nullable().optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
   lines: z.array(CreateInvoiceLineItemInput).optional(),
 });
 export const InvoiceUpdateBodySchema = z.object({
   invoice: z.object({
-    due_at: z.string().nullable().optional(),
+    due_at: isoInput.nullable().optional(),
     description: z.string().nullable().optional(),
     collection_behavior: collectionBehavior.nullable().optional(),
     metadata: z.record(z.string(), z.unknown()).optional(),
@@ -314,8 +316,8 @@ export const InvoiceLineCreateBodySchema = z.object({
   subscription_id: z.string().nullable().optional(),
   subscription_item_id: z.string().nullable().optional(),
   price_id: z.string().nullable().optional(),
-  period_start: z.date().nullable().optional(),
-  period_end: z.date().nullable().optional(),
+  period_start: isoInput.nullable().optional(),
+  period_end: isoInput.nullable().optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
 });
 export const InvoiceLineUpdateBodySchema = z.object({

@@ -169,7 +169,9 @@ export class CustomersResource extends Resource {
     return this.http.page({ method: "GET", path, query, ...options }, CustomerSchema);
   }
 
-  /** Partial update of profile, contact, address fields, and metadata. */
+  /**
+   * Partial update of profile, contact and metadata. A field left out keeps its value; `null` clears `name`, `phone` or `country`. Addresses have their own routes under `/v1/customers/{id}/addresses`.
+   */
   update(customerId: string, params: UpdateCustomerParams = {}, options: MutationOptions = {}): APIPromise<Customer> {
     const path = `/v1/customers/${this.id(customerId, "customerId")}`;
     const body = this.input(UpdateCustomerParamsSchema, params, "customers.update params");
