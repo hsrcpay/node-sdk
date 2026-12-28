@@ -25,7 +25,7 @@ export const ACCOUNT_INFRA_ENUMS = {
   activityCategory: ["ACCESS", "CHANGE", "SECURITY", "BILLING", "SYSTEM", "ADMIN"],
   activityOutcome: ["SUCCESS", "FAILURE", "DENIED"],
   activitySeverity: ["INFO", "NOTICE", "WARNING", "CRITICAL"],
-  activityActorType: ["USER", "API_KEY", "PUBLISHABLE_KEY", "PARTNER", "OPERATOR", "SYSTEM", "CUSTOMER", "PUBLIC", "INSTALLATION"],
+  activityActorType: ["USER", "API_KEY", "PUBLISHABLE_KEY", "PARTNER", "OPERATOR", "SYSTEM", "CUSTOMER", "PUBLIC", "CONNECTOR"],
 } as const;
 
 const currency = z.enum(BACKEND_ENUMS.currency);
