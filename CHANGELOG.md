@@ -1,5 +1,16 @@
 # Changelog
 
+## [4.0.0](https://github.com/hsrcpay/node-sdk/compare/v3.0.0...v4.0.0) (2026-12-28)
+
+
+### ⚠ BREAKING CHANGES
+
+* the actor type of a connector is CONNECTOR ([#23](https://github.com/hsrcpay/node-sdk/issues/23))
+
+### Features
+
+* the actor type of a connector is CONNECTOR ([#23](https://github.com/hsrcpay/node-sdk/issues/23)) ([825ac1f](https://github.com/hsrcpay/node-sdk/commit/825ac1fbf087773ffaf64444223c71627e12ce5a))
+
 ## [3.0.0](https://github.com/hsrcpay/node-sdk/compare/v2.2.0...v3.0.0) (2026-12-26)
 
 
