@@ -3,7 +3,9 @@
 ## What is retried
 
 An attempt is retried when it ends in a network failure, a timeout, or one of the statuses `429`, `502`, `503`, `504`.
-Other statuses (including every `4xx` and `500`) are never retried.
+Other statuses (including every other `4xx` and `500`) are never retried, with one exception: a `409` with
+`idempotency_key_in_use` means that an earlier attempt with the same key is still running, so the SDK waits and repeats
+the call with that key. If it is still running after the last retry, the call throws `HsrcpayOutcomeUnknownError`.
 
 | Method | Retried? |
 |---|---|
@@ -27,6 +29,9 @@ The key is sent as the `Idempotency-Key` header. When you give none, the SDK cre
 (`hsrc_` followed by a random UUID) and reuses it on every retry of that call. Two separate calls get two keys, so they
 are two operations. Pass your own key to make a repeat of the same logical operation (for example after a crash)
 return the first result instead of running again; reuse it only for that operation.
+
+`HsrcpayOutcomeUnknownError`, `HsrcpayTimeoutError` and `HsrcpayConnectionError` carry the key of the call in
+`idempotencyKey`. The API may have applied such a call. Repeat it with that key; a new key can charge twice.
 
 ## Tuning
 

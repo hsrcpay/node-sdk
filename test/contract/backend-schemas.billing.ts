@@ -100,11 +100,17 @@ export const DisputeDtoSchema = z.object({
   evidence: DisputeEvidence,
   evidence_due_by: iso,
   provider_reference: z.string().nullable(),
+  payment_provider_config_id: z.string().nullable(),
+  provider_identifier: z.string().nullable(),
   metadata: z.record(z.string(), z.string()),
   submitted_at: iso.nullable(),
   closed_at: iso.nullable(),
+  funds_withdrawn_at: iso.nullable(),
+  funds_reinstated_at: iso.nullable(),
   created_at: iso,
   updated_at: iso,
+  response_channel: z.enum(["platform", "provider"]),
+  answer_unconfirmed: z.boolean(),
 });
 
 /* ---------- subscriptions ---------- */
