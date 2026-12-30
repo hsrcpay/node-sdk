@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.1.0](https://github.com/hsrcpay/node-sdk/compare/v4.0.0...v4.1.0) (2026-12-30)
+
+
+### Features
+
+* unknown outcomes, longer payment timeouts and the current API ([#26](https://github.com/hsrcpay/node-sdk/issues/26)) ([525a2aa](https://github.com/hsrcpay/node-sdk/commit/525a2aa7a982db03921a221dcdc696339bb4c34e))
+
 ## [4.0.0](https://github.com/hsrcpay/node-sdk/compare/v3.0.0...v4.0.0) (2026-12-28)
 
 
