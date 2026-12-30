@@ -92,6 +92,7 @@ describe("classifyError", () => {
         "invalid_request",
         "network",
         "not_found",
+        "outcome_unknown",
         "permission",
         "rate_limited",
         "response_mismatch",

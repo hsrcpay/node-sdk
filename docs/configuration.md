@@ -18,7 +18,7 @@ new HsrcpayClient({
 |---|---|---|
 | `apiKey` | `HSRCPAY_API_KEY` | Secret API key. Without one (and without the environment variable) the constructor throws a `TypeError`. |
 | `baseUrl` | `https://api.hsrcpay.com` | API origin. Paths such as `/v1/payments` are appended. |
-| `timeoutMs` | `30000` | Per-attempt timeout. Positive integer. |
+| `timeoutMs` | `30000` | Per-attempt timeout. Positive integer. When you set none, `payments.confirm`, `capture` and `refund` use `130000`. |
 | `maxRetries` | `2` | Automatic retries. Non-negative integer. See [retries](retries-and-idempotency.md). |
 | `retryDelayMs` | `500` | Base of the exponential backoff. |
 | `validateResponses` | `false` | Parse every reply with the SDK schemas. See [validation](validation.md). |

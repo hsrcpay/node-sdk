@@ -7,8 +7,9 @@ Every error thrown by the SDK extends `HsrcpayError`.
 | `HsrcpayValidationError` | Arguments violate the API contract. Thrown **before** any request. | `issues` (path and message) |
 | `HsrcpayApiError` | The API answered with a non-2xx status. | `status`, `type`, `errorCode`, `param`, `details`, `body`, `requestId`, `retryAfter`, `headers` |
 | `HsrcpayBadRequestError`, `HsrcpayAuthenticationError`, `HsrcpayPermissionDeniedError`, `HsrcpayNotFoundError`, `HsrcpayConflictError`, `HsrcpayUnprocessableEntityError`, `HsrcpayRateLimitError`, `HsrcpayInternalServerError` | Subclasses of `HsrcpayApiError` for 400, 401, 403, 404, 409, 422, 429 and 5xx. | as above |
-| `HsrcpayConnectionError` | No usable HTTP response (network failure, invalid JSON body). | `cause` |
-| `HsrcpayTimeoutError` | The attempt exceeded `timeoutMs`. Extends `HsrcpayConnectionError`. | |
+| `HsrcpayConnectionError` | No usable HTTP response (network failure, invalid JSON body). | `cause`, `idempotencyKey` |
+| `HsrcpayTimeoutError` | The attempt exceeded `timeoutMs`. Extends `HsrcpayConnectionError`. | `idempotencyKey` |
+| `HsrcpayOutcomeUnknownError` | An earlier attempt with the same key is still running after the last retry. Repeat the call with that key. | `idempotencyKey`, `cause` |
 | `HsrcpayAbortError` | The caller aborted through `signal`. | |
 | `HsrcpayResponseError` | `validateResponses` is on and the reply does not match the schema. | `issues` |
 
@@ -62,6 +63,7 @@ try {
 | `server` | 5xx | 502, 503, 504 only |
 | `network` | No usable response | yes |
 | `timeout` | The attempt exceeded `timeoutMs` | yes |
+| `outcome_unknown` | A request with the same idempotency key is still running | only with the same key |
 | `aborted` | You aborted through `signal` | no |
 | `response_mismatch` | `validateResponses` caught a schema mismatch | no |
 | `unknown` | Anything else | no |

@@ -14,11 +14,17 @@ export const dispute = (overrides: Record<string, unknown> = {}) => ({
   evidence: {},
   evidence_due_by: "2026-01-08T00:00:00.000Z",
   provider_reference: null,
+  payment_provider_config_id: "ppc_1",
+  provider_identifier: "test_psp",
   metadata: {},
   submitted_at: null,
   closed_at: null,
+  funds_withdrawn_at: null,
+  funds_reinstated_at: null,
   created_at: T,
   updated_at: T,
+  response_channel: "platform",
+  answer_unconfirmed: false,
   ...overrides,
 });
 
